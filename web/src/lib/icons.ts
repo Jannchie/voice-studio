@@ -30,6 +30,7 @@ import stop from "@jannchie/icons-svg/svg/stop.svg?raw";
 import sun from "@jannchie/icons-svg/svg/sun.svg?raw";
 import trash from "@jannchie/icons-svg/svg/trash.svg?raw";
 import upload from "@jannchie/icons-svg/svg/upload.svg?raw";
+import wand from "@jannchie/icons-svg/svg/wand.svg?raw";
 import x from "@jannchie/icons-svg/svg/x.svg?raw";
 import zap from "@jannchie/icons-svg/svg/zap.svg?raw";
 
@@ -69,6 +70,7 @@ const raw = {
   sun,
   trash,
   upload,
+  wand,
   x,
   zap,
 };

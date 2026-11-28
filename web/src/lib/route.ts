@@ -1,8 +1,8 @@
-// 路由：只有三个页面，用 location.hash（#/synth、#/voices、#/engines）。标题在词典里：nav.<route>
+// 路由：用 location.hash（#/synth、#/voices、#/design、#/engines）。标题在词典里：nav.<route>
 
 import { ref } from "vue";
 
-export const ROUTES = ["synth", "voices", "engines"] as const;
+export const ROUTES = ["synth", "voices", "design", "engines"] as const;
 export type Route = (typeof ROUTES)[number];
 
 const routeOf = (): Route => {

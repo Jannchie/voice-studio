@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// 音色库：试听、添加（拖入录音并裁剪，或用文字描述生成）、删除。整个页面都能接住拖进来的文件。
+// 音色库：试听、添加（拖入录音并裁剪）、删除。用文字描述生成音色在单独的「音色设计」页。整个页面都能接住拖进来的文件。
 import { computed, onBeforeUnmount, ref, useTemplateRef } from "vue";
 import Dropzone from "../../components/Dropzone.vue";
 import Icon from "../../components/Icon.vue";
@@ -10,7 +10,6 @@ import { toast } from "../../lib/toast";
 import { errorSpec, refreshVoices, request, state } from "../../store";
 import { synthWithVoice } from "../synth/draft";
 import AddVoiceDialog from "./AddVoiceDialog.vue";
-import DesignVoiceDialog from "./DesignVoiceDialog.vue";
 import VoiceCard from "./VoiceCard.vue";
 
 const zone = useTemplateRef<InstanceType<typeof Dropzone>>("zone");
@@ -28,7 +27,6 @@ function openAdd(file: File | undefined) {
   }
   adding.value = { key: ++seq, file };
 }
-const designing = ref(false);
 
 // ---- 删除
 
@@ -100,14 +98,9 @@ onBeforeUnmount(() => removeEventListener("dragend", hideVeil));
           <div>
             <h1>{{ tk("voices.title") }}</h1>
           </div>
-          <div class="head-actions">
-            <button v-if="state.designers.length" type="button" class="btn" @click="designing = true">
-              <Icon name="sparkle" /><span>{{ tk("design.open") }}</span>
-            </button>
-            <button type="button" class="btn btn-primary add-btn" @click="zone?.open()">
-              <Icon name="plus" /><span>{{ tk("voices.add") }}</span>
-            </button>
-          </div>
+          <button type="button" class="btn btn-primary add-btn" @click="zone?.open()">
+            <Icon name="plus" /><span>{{ tk("voices.add") }}</span>
+          </button>
         </header>
         <div class="voice-grid" :class="{ 'is-empty': state.voices.length === 0 }">
           <Dropzone ref="zone" class="voice-drop" title="dropzone.title" sub="voices.drop.sub" @file="openAdd" />
@@ -126,7 +119,6 @@ onBeforeUnmount(() => removeEventListener("dragend", hideVeil));
     </div>
     <Teleport to="body">
       <AddVoiceDialog v-if="adding" :key="adding.key" :file="adding.file" @closed="adding = null" />
-      <DesignVoiceDialog v-if="designing" @closed="designing = false" />
     </Teleport>
   </section>
 </template>

@@ -40,7 +40,8 @@ pnpm build
 | `index.html`、`src/style.css` | 页面外壳与样式（深浅两套主题，均以 CSS 变量定义；组件沿用全局类名，不用 scoped 样式） |
 | `src/App.vue` | 侧栏、主题、界面语言、引擎状态轮询、全局快捷键 |
 | `src/views/synth/` | 合成页：草稿（`draft.ts`）、语气、更多设置、合成请求（`synthesize.ts`，含流式播放）、生成记录 |
-| `src/views/voices/` | 音色库：拖入录音、在浏览器里裁剪并只上传选区 |
+| `src/views/voices/` | 音色库：拖入录音、在浏览器里裁剪并只上传选区；保存音色的表单（`voiceForm.ts`、`VoiceFields.vue`）与音色设计页共用 |
+| `src/views/design/` | 音色设计：按文字描述生成样本、挑一段保存为音色（未配置设计模型时侧栏不显示） |
 | `src/views/engines/` | 引擎：状态、能力、加载与卸载 |
 | `src/components/` | 自制控件：下拉、分段、开关、复选框、滑块、数字框、折叠区、拖放区、波形播放器、裁剪器、对话框、提示条、悬浮提示，不使用浏览器原生表单控件 |
 | `src/store.ts` | 接口调用、全局状态、本地持久化（记录存于 IndexedDB，草稿存于 localStorage） |

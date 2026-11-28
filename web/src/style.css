@@ -2494,87 +2494,15 @@ code.mono {
   gap: 14px;
 }
 
-/* ---- 用文字描述生成音色 ------------------------------------------------------- */
+/* ---- 音色设计 ---------------------------------------------------------------- */
 
-.head-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.input-multiline {
-  height: auto;
-  min-height: 84px;
-  padding: 10px 13px;
-  line-height: 1.55;
-  resize: vertical;
-}
-.design-examples {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: -6px;
-}
-.design-bar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
 .design-model {
+  min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: 13px;
-}
-.design-takes {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.design-take {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 10px 6px 6px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface-2);
-}
-.design-take.is-picked {
-  border-color: var(--accent);
-}
-.design-take > :last-child {
-  flex: 1;
-  min-width: 0;
-}
-.design-pick {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 9px;
-  background: none;
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.design-pick:hover {
-  background: var(--sunken);
-}
-.design-pick-dot {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border: 1.5px solid var(--line-strong);
-  border-radius: 50%;
-}
-.design-take.is-picked .design-pick-dot {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.design-pick-dot .icon {
-  width: 14px;
-  height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .engines-section {
   margin: 32px 0 14px;

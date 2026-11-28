@@ -69,7 +69,7 @@ curl.exe -X POST http://127.0.0.1:8000/v1/tts -H "Content-Type: application/json
 uv sync --project workers/qwen3-tts
 ```
 
-之后在「音色库」页点击「用文字描述生成」，输入描述并生成，选中满意的一段保存。
+之后在侧栏的「音色设计」页输入描述并生成，把满意的一段保存为音色。
 
 关闭 flash-attn 加速：Windows 上 flash-attn 使用社区构建 [kingbri1/flash-attention](https://github.com/kingbri1/flash-attention) 的 wheel。如不使用，删除 `pyproject.toml` 中 flash-attn 相关的几行，并在 `config.toml` 中设置 `use_accel = false`，生成速度约降低一半。
 

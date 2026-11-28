@@ -23,6 +23,7 @@ import {
   saveLocal,
   state,
 } from "./store";
+import DesignView from "./views/design/DesignView.vue";
 import EnginesView from "./views/engines/EnginesView.vue";
 import SynthView from "./views/synth/SynthView.vue";
 import VoicesView from "./views/voices/VoicesView.vue";
@@ -30,13 +31,17 @@ import VoicesView from "./views/voices/VoicesView.vue";
 const synth = useTemplateRef<InstanceType<typeof SynthView>>("synth");
 const voices = useTemplateRef<InstanceType<typeof VoicesView>>("voices");
 const engines = useTemplateRef<InstanceType<typeof EnginesView>>("engines");
-const viewEl = (r: Route) => ({ synth, voices, engines })[r].value?.$el as HTMLElement | undefined;
+const designView = useTemplateRef<InstanceType<typeof DesignView>>("designView");
+const viewEl = (r: Route) => ({ synth, voices, design: designView, engines })[r].value?.$el as HTMLElement | undefined;
 
 const NAV: { route: Route; icon: IconName }[] = [
   { route: "synth", icon: "audio-lines" },
   { route: "voices", icon: "mic" },
+  { route: "design", icon: "wand" },
   { route: "engines", icon: "cpu" },
 ];
+// 没有配置音色设计模型时不显示「音色设计」
+const navItems = computed(() => NAV.filter((n) => n.route !== "design" || state.designers.length));
 
 // ---- 路由 --------------------------------------------------------------------
 
@@ -133,11 +138,12 @@ function onKey(e: KeyboardEvent) {
   if (
     e.key === "Enter" &&
     (e.ctrlKey || e.metaKey) &&
-    route.value === "synth" &&
+    (route.value === "synth" || route.value === "design") &&
     !document.querySelector(".backdrop")
   ) {
     e.preventDefault();
-    synth.value?.submit();
+    if (route.value === "design") designView.value?.submit();
+    else synth.value?.submit();
   }
 }
 // 文件拖到页面空白处时，别让浏览器直接打开它
@@ -219,7 +225,7 @@ onBeforeUnmount(() => {
       </div>
       <nav class="nav" :aria-label="tk('nav.label')">
         <a
-          v-for="n in NAV"
+          v-for="n in navItems"
           :key="n.route"
           :href="`#/${n.route}`"
           :aria-current="route === n.route ? 'page' : undefined"
@@ -242,6 +248,7 @@ onBeforeUnmount(() => {
     <main class="main">
       <SynthView ref="synth" :hidden="route !== 'synth'" />
       <VoicesView ref="voices" :hidden="route !== 'voices'" />
+      <DesignView ref="designView" :hidden="route !== 'design'" />
       <EnginesView ref="engines" :hidden="route !== 'engines'" />
     </main>
   </div>
