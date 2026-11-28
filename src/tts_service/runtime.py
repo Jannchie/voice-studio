@@ -12,31 +12,38 @@ import time
 from collections.abc import AsyncIterator, Callable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar
 
+from .design import DesignRequest, VoiceDesigner, validate_design
 from .domain import Audio, NotFoundError, SynthesisRequest, TTSError, validate_request
 from .engine import TTSEngine
 
 log = logging.getLogger(__name__)
 T = TypeVar("T")
+M = TypeVar("M", TTSEngine, VoiceDesigner)
 
 # 内置适配器的简称；配置里也可以直接写 "包.模块:类名" 接入外部适配器。
 BUILTIN_ADAPTERS: dict[str, str] = {
     "indextts": "tts_service.adapters.indextts:IndexTTSEngine",
     "fake": "tts_service.adapters.fake:FakeEngine",
 }
+BUILTIN_DESIGNERS: dict[str, str] = {
+    "qwen3": "tts_service.adapters.qwen3_design:Qwen3VoiceDesigner",
+    "fake": "tts_service.adapters.fake:FakeDesigner",
+}
 
 
-def resolve_adapter(spec: str) -> type[TTSEngine]:
+def resolve_adapter(spec: str, base: type[M] = TTSEngine,
+                    builtins: Mapping[str, str] = BUILTIN_ADAPTERS) -> type[M]:
     """懒加载适配器类：没用到的模型，其依赖不必安装。"""
-    target = BUILTIN_ADAPTERS.get(spec, spec)
+    target = builtins.get(spec, spec)
     if ":" not in target:
-        raise TTSError(f"未知的适配器 {spec!r}；内置：{', '.join(BUILTIN_ADAPTERS)}，或写成 '模块:类名'")
+        raise TTSError(f"未知的适配器 {spec!r}；内置：{', '.join(builtins)}，或写成 '模块:类名'")
     module_name, _, class_name = target.partition(":")
     module = importlib.import_module(module_name)
     cls = getattr(module, class_name)
-    if not (isinstance(cls, type) and issubclass(cls, TTSEngine)):
-        raise TTSError(f"{target} 不是 TTSEngine 的子类")
+    if not (isinstance(cls, type) and issubclass(cls, base)):
+        raise TTSError(f"{target} 不是 {base.__name__} 的子类")
     return cls
 
 
@@ -55,11 +62,13 @@ class SynthesisResult:
     """不含排队时间的纯推理耗时（秒）。"""
 
 
-class EngineHandle:
-    def __init__(self, spec: EngineSpec, engine: TTSEngine):
+class _Handle(Generic[M]):
+    """一个模型实例加它专属的单线程执行器。"""
+
+    def __init__(self, spec: EngineSpec, engine: M):
         self.spec = spec
         self.engine = engine
-        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"engine-{spec.name}")
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"model-{spec.name}")
         self._pending = 0
 
     @property
@@ -83,6 +92,21 @@ class EngineHandle:
     async def unload(self) -> None:
         await self._run(self.engine.unload)
 
+    def describe(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "adapter": self.spec.adapter,
+            "loaded": self.engine.loaded,
+            "queue": self.queue_size,
+            "capabilities": self.engine.capabilities.to_dict(),
+            "info": self.engine.describe(),
+        }
+
+    def close(self) -> None:
+        self._executor.shutdown(wait=False, cancel_futures=True)
+
+
+class EngineHandle(_Handle[TTSEngine]):
     async def synthesize(self, request: SynthesisRequest) -> SynthesisResult:
         validate_request(request, self.engine.capabilities)
 
@@ -128,22 +152,23 @@ class EngineHandle:
             cancelled = True
             await task
 
-    def describe(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "adapter": self.spec.adapter,
-            "loaded": self.engine.loaded,
-            "queue": self.queue_size,
-            "capabilities": self.engine.capabilities.to_dict(),
-            "info": self.engine.describe(),
-        }
 
-    def close(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
+class DesignerHandle(_Handle[VoiceDesigner]):
+    async def design(self, request: DesignRequest) -> SynthesisResult:
+        validate_design(request, self.engine.capabilities)
+
+        def job() -> SynthesisResult:
+            self.engine.load()
+            t0 = time.perf_counter()
+            audio = self.engine.design(request)
+            return SynthesisResult(audio, time.perf_counter() - t0)
+
+        return await self._run(job)
 
 
 class EngineManager:
-    def __init__(self, specs: list[EngineSpec], default: str | None = None):
+    def __init__(self, specs: list[EngineSpec], default: str | None = None,
+                 designers: list[EngineSpec] = ()):
         self._handles: dict[str, EngineHandle] = {}
         for spec in specs:
             cls = resolve_adapter(spec.adapter)
@@ -153,6 +178,10 @@ class EngineManager:
         self.default = default or next(iter(self._handles))
         if self.default not in self._handles:
             raise TTSError(f"默认引擎 {self.default!r} 不在配置中")
+        self._designers: dict[str, DesignerHandle] = {}
+        for spec in designers:
+            cls = resolve_adapter(spec.adapter, VoiceDesigner, BUILTIN_DESIGNERS)
+            self._designers[spec.name] = DesignerHandle(spec, cls(**spec.options))
 
     def get(self, name: str | None = None) -> EngineHandle:
         name = name or self.default
@@ -164,17 +193,29 @@ class EngineManager:
     def all(self) -> list[EngineHandle]:
         return list(self._handles.values())
 
+    def get_designer(self, name: str | None = None) -> DesignerHandle:
+        if not self._designers:
+            raise NotFoundError("没有配置音色设计模型")
+        name = name or next(iter(self._designers))
+        try:
+            return self._designers[name]
+        except KeyError:
+            raise NotFoundError(f"没有名为 {name!r} 的音色设计模型") from None
+
+    def designers(self) -> list[DesignerHandle]:
+        return list(self._designers.values())
+
     async def preload(self) -> None:
-        for handle in self._handles.values():
+        for handle in [*self._handles.values(), *self._designers.values()]:
             if handle.spec.preload:
-                log.info("预加载引擎 %s", handle.name)
+                log.info("预加载 %s", handle.name)
                 await handle.load()
 
     async def close(self) -> None:
-        for handle in self._handles.values():
+        for handle in [*self._handles.values(), *self._designers.values()]:
             if handle.engine.loaded:
                 try:
                     await handle.unload()
                 except Exception:  # noqa: BLE001
-                    log.exception("卸载引擎 %s 失败", handle.name)
+                    log.exception("卸载 %s 失败", handle.name)
             handle.close()

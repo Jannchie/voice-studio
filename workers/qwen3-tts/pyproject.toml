@@ -1,0 +1,27 @@
+# Qwen3-TTS 音色设计的独立运行环境。
+# qwen-tts 固定依赖 transformers 4.57，与 IndexTTS 需要的 4.52 冲突，所以不装进主环境，
+# 由主服务以子进程方式启动 src/tts_service/workers/qwen3_tts.py。
+#   uv sync --project workers/qwen3-tts
+[project]
+name = "voice-studio-qwen3-tts"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "qwen-tts==0.1.1",
+  "torch==2.8.*",
+  "torchaudio==2.8.*",
+  "soundfile>=0.12",
+  "numpy>=1.26",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cuda", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchaudio = [{ index = "pytorch-cuda", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

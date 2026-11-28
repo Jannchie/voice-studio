@@ -27,7 +27,7 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = load_settings(args.config)
-    manager = EngineManager(settings.engines, settings.default_engine)
+    manager = EngineManager(settings.engines, settings.default_engine, settings.designers)
     app = create_app(manager, VoiceStore(settings.voices_dir))
     uvicorn.run(app, host=args.host or settings.host, port=args.port or settings.port)
 

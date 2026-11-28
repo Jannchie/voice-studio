@@ -231,6 +231,27 @@ export default {
   "voices.add.idRequired": "ID is required",
   "voices.add.idInvalid": "Lowercase letters, digits, - and _ only; must start with a letter or digit",
   "voices.add.idTaken": "ID is used by “{name}”",
+  "design.open": "Design from text",
+  "design.title": "Design a voice from text",
+  "design.instruct": "Voice description",
+  "design.instructPlaceholder": "Age, gender, timbre, pace, tone…",
+  "design.example.bright.label": "Bright young woman",
+  "design.example.bright.text":
+    "A woman in her early twenties with a clear, bright voice, speaking slightly fast in a cheerful, smiling tone.",
+  "design.example.deep.label": "Steady middle-aged man",
+  "design.example.deep.text":
+    "A man around forty with a deep, resonant voice, speaking at an even pace with crisp diction like a news anchor.",
+  "design.example.gentle.label": "Gentle narrator",
+  "design.example.gentle.text":
+    "A woman around thirty with a soft, warm voice, speaking slowly, suited to bedtime stories.",
+  "design.text": "Sample text",
+  "design.sampleText": "The weather is lovely today, so let's take a walk in the park.",
+  "design.generate": "Generate",
+  "design.again": "Generate another",
+  "design.generating": "Generating…",
+  "design.loadingModel": "Loading model…",
+  "design.takes": "Results",
+  "design.pick": "Take {n}",
 
   "trim.startHandle": "Start position",
   "trim.endHandle": "End position",
@@ -254,6 +275,7 @@ export default {
   "engines.offline": "Cannot reach the service",
   "engines.empty.none": "No engines are configured",
   "engines.empty.offline": "Cannot load engines",
+  "engines.designers": "Voice design models",
 
   "engine.status.loading": "Loading…",
   "engine.status.unloading": "Unloading…",

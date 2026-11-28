@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // 添加音色：浏览器能解码就画出波形让用户裁剪，保存时只上传选中的那一段（本地编码成 WAV）；
 // 解码不了就退回手填起止时间，把原文件整个传上去交给服务端裁。
-import { computed, onMounted, reactive, ref, useTemplateRef, watch } from "vue";
-import Checkbox from "../../components/Checkbox.vue";
+import { computed, onMounted, reactive, ref, useTemplateRef } from "vue";
 import Icon from "../../components/Icon.vue";
 import Modal from "../../components/Modal.vue";
 import NumberField from "../../components/NumberField.vue";
@@ -10,49 +9,27 @@ import Toggle from "../../components/Toggle.vue";
 import Trimmer from "../../components/Trimmer.vue";
 import { formatValue, tk, type Spec } from "../../i18n";
 import { decodeAudio, encodeWav } from "../../lib/audio";
-import { toast } from "../../lib/toast";
-import { errorSpec, refreshVoices, request, voiceById } from "../../store";
-import { synthWithVoice } from "../synth/draft";
+import { errorSpec } from "../../store";
+import VoiceFields from "./VoiceFields.vue";
+import { slugify, submitVoice, useVoiceForm } from "./voiceForm";
 
 const props = defineProps<{ file: File }>();
 const emit = defineEmits<{ closed: [] }>();
 
-const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_LEN = 30;
 
 const sizeOf = (bytes: number) =>
   bytes >= 1048576 ? `${formatValue(bytes / 1048576, "1")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-function slugify(name: string) {
-  return name
-    .toLowerCase()
-    .normalize("NFKD")
-    .replace(/[^a-z0-9_-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^[-_]+|-+$/g, "")
-    .slice(0, 40);
-}
 
 const modal = useTemplateRef<InstanceType<typeof Modal>>("modal");
-const nameInput = useTemplateRef<HTMLInputElement>("nameInput");
+const fields = useTemplateRef<InstanceType<typeof VoiceFields>>("fields");
 const trimmer = useTemplateRef<InstanceType<typeof Trimmer>>("trimmer");
 
 const baseName = props.file.name.replace(/\.[^.]+$/, "");
-const fallbackId = `voice-${Date.now().toString(36).slice(-5)}`;
-const name = ref(baseName.slice(0, 40));
-const id = ref(slugify(baseName) || fallbackId);
-const note = ref("");
+const form = useVoiceForm(baseName.slice(0, 40), slugify(baseName));
 const normalize = ref(true);
-const overwrite = ref(false);
-let idTouched = false;
 const saving = ref(false);
 const error = ref<Spec | null>(null);
-
-watch(name, (v) => {
-  if (!idTouched) id.value = slugify(v) || fallbackId;
-});
-function onId() {
-  idTouched = true;
-}
 
 // ---- 波形和裁剪
 
@@ -107,24 +84,10 @@ const lenState = computed<{ cls: string; key: string }>(() => {
 
 // ---- 校验
 
-// 保存成功后音色列表会刷新，这时新音色已经占了这个 ID；对话框正在收起，别再报“ID 已占用”
-const done = ref(false);
-const existing = computed(() => (done.value ? null : voiceById(id.value.trim())));
-const idError = computed<Spec | null>(() => {
-  const v = id.value.trim();
-  if (!v) return "voices.add.idRequired";
-  if (!ID_RE.test(v)) return "voices.add.idInvalid";
-  if (existing.value) return ["voices.add.idTaken", { name: existing.value.name }];
-  return null;
-});
-const idOk = computed(() => !idError.value || (!!existing.value && ID_RE.test(id.value.trim()) && overwrite.value));
 const canSave = computed(() => {
-  if (saving.value || !idOk.value || phase.value === "reading") return false;
+  if (saving.value || !form.idOk || phase.value === "reading") return false;
   if (phase.value === "trim") return length.value >= 1 && length.value <= MAX_LEN + 0.001;
   return manual.start == null || manual.end == null || manual.end > manual.start;
-});
-watch(existing, (e) => {
-  if (!e) overwrite.value = false;
 });
 
 // ---- 保存
@@ -134,8 +97,6 @@ async function save() {
   saving.value = true;
   error.value = null;
   trimmer.value?.stop();
-  const voiceId = id.value.trim();
-  const voiceName = name.value.trim() || voiceId;
   const fd = new FormData();
   if (phase.value === "trim" && buffer) {
     // 浏览器能解码：在本地截出选区再上传，原文件再大也只传这几秒
@@ -146,20 +107,10 @@ async function save() {
     if (manual.start != null) fd.append("start", String(manual.start));
     if (manual.end != null) fd.append("end", String(manual.end));
   }
-  fd.append("id", voiceId);
-  fd.append("name", voiceName);
   fd.append("normalize", normalize.value ? "true" : "false");
-  fd.append("note", note.value.trim());
-  fd.append("overwrite", overwrite.value ? "true" : "false");
   try {
-    await request("/v1/voices", { method: "POST", body: fd });
-    done.value = true;
-    await refreshVoices().catch(() => {});
+    await submitVoice(form, fd);
     modal.value?.close();
-    toast(["voices.added", { name: voiceName }], {
-      type: "ok",
-      action: { label: "voices.use", run: () => synthWithVoice(voiceId) },
-    });
   } catch (err) {
     error.value = errorSpec(err);
     saving.value = false;
@@ -173,7 +124,7 @@ function onKey(e: KeyboardEvent) {
   }
 }
 
-onMounted(() => nameInput.value?.select());
+onMounted(() => fields.value?.selectName());
 </script>
 
 <template>
@@ -282,51 +233,7 @@ onMounted(() => nameInput.value?.select());
         </div>
       </div>
 
-      <div class="form-grid">
-        <label class="field">
-          <span class="field-label">{{ tk("voices.add.name") }}</span>
-          <input
-            ref="nameInput"
-            v-model="name"
-            type="text"
-            class="input f-name"
-            maxlength="40"
-            autocomplete="off"
-            data-autofocus
-          />
-        </label>
-        <label class="field">
-          <span class="field-label"><span>ID</span><small>{{ tk("voices.add.idHint") }}</small></span>
-          <input
-            v-model="id"
-            type="text"
-            class="input mono f-id"
-            :class="{ 'is-invalid': !idOk }"
-            maxlength="64"
-            autocomplete="off"
-            spellcheck="false"
-            autocapitalize="off"
-            @input="onId"
-          />
-        </label>
-      </div>
-      <p v-if="idError && !(existing && overwrite)" class="field-error id-error">{{ tk(idError) }}</p>
-      <div v-if="existing">
-        <Checkbox v-model="overwrite" label="voices.add.overwrite" />
-      </div>
-      <label class="field">
-        <span class="field-label"
-          ><span>{{ tk("voices.add.note") }}</span><small>{{ tk("common.optional") }}</small></span
-        >
-        <input
-          v-model="note"
-          type="text"
-          class="input f-note"
-          maxlength="120"
-          autocomplete="off"
-          :placeholder="tk('voices.add.notePlaceholder')"
-        />
-      </label>
+      <VoiceFields ref="fields" :form="form" autofocus />
       <Toggle v-model="normalize" label="voices.add.normalize" />
       <div v-if="error" class="alert alert-error" role="alert">
         <Icon name="alert-triangle" /><span class="alert-text">{{ tk(error) }}</span>

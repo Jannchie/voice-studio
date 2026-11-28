@@ -26,3 +26,13 @@ use_accel = true
 
 [engines.fake]
 adapter = "fake"      # 不需要 GPU 的假引擎，调前端或排查问题用
+
+# 音色设计：根据文字描述生成样本语音，保存后作为普通音色使用。
+# 运行在独立环境里（与 IndexTTS 的依赖冲突），首次使用前：uv sync --project workers/qwen3-tts
+# model 可写 Hugging Face 仓库名（首次加载时自动下载，约 4.3 GB）或本地目录。
+[designers.qwen3-voicedesign]
+adapter = "qwen3"
+preload = false
+[designers.qwen3-voicedesign.options]
+venv = "./workers/qwen3-tts/.venv"
+model = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"

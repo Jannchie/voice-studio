@@ -18,6 +18,12 @@ model_dir = "./models/my-model"
 
 `options` 中以 `./` 或 `../` 开头的字符串视为相对 `config.toml` 所在目录的路径。
 
+## 音色设计模型
+
+根据文字描述生成样本语音的模型继承 `tts_service.design.VoiceDesigner`，实现 `capabilities`（`DesignCapabilities`：语言、是否支持种子、参数）、`load`、`unload`、`loaded`、`design`，配置写在 `[designers.<名字>]` 下，字段与引擎相同。内置简称见 `runtime.BUILTIN_DESIGNERS`。
+
+内置的 `qwen3` 适配器（`tts_service/adapters/qwen3_design.py`）演示了依赖冲突时的接入方式：模型运行在 `workers/qwen3-tts` 的独立环境中，由适配器启动子进程（`tts_service/workers/qwen3_tts.py`），通过标准输入输出逐行交换 JSON；卸载即结束子进程。
+
 ## 运行约束
 
 - 适配器模块仅在配置中启用时导入，未使用的模型无需安装其依赖。

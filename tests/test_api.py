@@ -24,7 +24,7 @@ def wav_bytes(seconds=3.0, sr=44100, channels=2, amp=0.05):
 
 @pytest.fixture
 def client(tmp_path):
-    manager = EngineManager([EngineSpec("fake", "fake", {})])
+    manager = EngineManager([EngineSpec("fake", "fake", {})], designers=[EngineSpec("fake", "fake", {})])
     app = create_app(manager, VoiceStore(tmp_path / "voices"))
     with TestClient(app) as c:
         yield c
@@ -150,3 +150,41 @@ def test_config_resolves_relative_paths(tmp_path):
     assert [e.name for e in s.engines] == ["a", "c"]
     assert s.voices_dir == (tmp_path / "v").resolve()
     assert s.engines[1].options["model_dir"] == str((tmp_path.parent / "models").resolve())
+
+
+def test_design_returns_preview_that_can_be_saved(client):
+    body = {"text": "今天天气很好，我们一起去公园散步吧。", "instruct": "低沉的中年男声", "seed": 3}
+    r = client.post("/v1/voices/design", json=body)
+    assert r.status_code == 200, r.text
+    assert r.headers["X-Designer"] == "fake"
+    assert client.post("/v1/voices/design", json=body).content == r.content  # 同种子可复现
+    assert client.get("/v1/voices").json() == []  # 试听不落盘
+
+    r = client.post("/v1/voices", data={"id": "designed", "note": body["instruct"]},
+                    files={"file": ("d.wav", r.content, "audio/wav")})
+    assert r.status_code == 201, r.text
+    r = client.post("/v1/tts", json={"text": "再见。", "voice": "designed"})
+    assert r.status_code == 200
+
+
+def test_design_validation(client):
+    assert client.get("/v1/designers").json()["designers"][0]["name"] == "fake"
+    r = client.post("/v1/voices/design", json={"text": "你好", "instruct": "x", "options": {"nope": 1}})
+    assert r.status_code == 422
+    r = client.post("/v1/voices/design", json={"text": "你好", "instruct": "x", "designer": "nope"})
+    assert r.status_code == 404
+
+
+def test_design_without_designers(tmp_path):
+    app = create_app(EngineManager([EngineSpec("fake", "fake", {})]), VoiceStore(tmp_path / "v"))
+    with TestClient(app) as c:
+        assert c.get("/v1/designers").json() == {"designers": []}
+        assert c.post("/v1/voices/design", json={"text": "a", "instruct": "b"}).status_code == 404
+
+
+def test_qwen3_designer_reports_missing_environment(tmp_path):
+    designers = [EngineSpec("qwen3", "qwen3", {"venv": str(tmp_path / "missing")})]
+    app = create_app(EngineManager([EngineSpec("fake", "fake", {})], designers=designers), VoiceStore(tmp_path / "v"))
+    with TestClient(app) as c:
+        r = c.post("/v1/voices/design", json={"text": "你好", "instruct": "温柔的女声"})
+        assert r.status_code == 400 and "uv sync --project workers/qwen3-tts" in r.json()["detail"]

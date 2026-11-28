@@ -8,6 +8,8 @@
 | `POST /v1/engines/{name}/load`、`POST /v1/engines/{name}/unload` | 手动加载模型或释放显存 |
 | `GET /v1/voices`、`POST /v1/voices` | 列出或添加音色 |
 | `GET /v1/voices/{id}/audio`、`DELETE /v1/voices/{id}` | 获取音色参考音频，或删除音色 |
+| `POST /v1/voices/design` | 根据文字描述生成样本语音（不保存） |
+| `GET /v1/designers`、`POST /v1/designers/{name}/load`、`POST /v1/designers/{name}/unload` | 音色设计模型的列表、加载与卸载 |
 | `POST /v1/tts` | 一次性返回 `wav` 或 `flac` |
 | `POST /v1/tts/stream` | 边生成边返回 WAV |
 | `GET /v1/health` | 健康检查 |
@@ -27,6 +29,22 @@
 | `overwrite` | 是否覆盖同 ID 音色，默认 `false` |
 
 服务端只解码截取区间，转为单声道 24 kHz 后保存。
+
+## 用文字描述生成音色
+
+`POST /v1/voices/design` 返回一段 WAV 样本，不写入音色库：
+
+```json
+{
+  "instruct": "四十岁左右的男性，嗓音低沉浑厚，语速平稳",
+  "text": "今天的天气很好，我们一起去公园散散步吧。",
+  "seed": 7
+}
+```
+
+`instruct` 为声音描述（最长 1000 字符），`text` 为样本中朗读的句子（最长 500 字符）；`designer`、`language`、`seed`、`options` 可选，`designer` 省略时使用配置中的第一个设计模型。同一描述每次生成的声音不同，固定 `seed` 可复现。响应头包含 `X-Designer`、`X-Audio-Duration`、`X-Elapsed`。
+
+满意后把这段音频作为 `file` 提交给 `POST /v1/voices` 即保存为音色，之后与上传录音得到的音色用法相同。
 
 ## 合成
 

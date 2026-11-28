@@ -1,19 +1,22 @@
 <script setup lang="ts">
 // 一个引擎：状态、能力、参数说明和运行信息、加载 / 卸载、选为本次使用的引擎。
+// 音色设计模型也用这张卡片，只是没有语气控制、流式播放和“选为本次使用”。
 // 参数名、运行信息来自服务端，原样显示；参数说明是多语言的，按界面语言挑。
 import { computed } from "vue";
 import Disclosure from "../../components/Disclosure.vue";
 import Icon from "../../components/Icon.vue";
 import { tk, type Spec } from "../../i18n";
-import type { Engine } from "../../api/types";
+import type { Designer, Engine } from "../../api/types";
 import { EMOTION_MODES, sortLanguages, state } from "../../store";
 
-const props = defineProps<{ engine: Engine; doing: "load" | "unload" | undefined; detailsOpen: boolean }>();
+const props = defineProps<{ engine: Engine | Designer; doing: "load" | "unload" | undefined; detailsOpen: boolean }>();
 const emit = defineEmits<{ power: []; use: []; go: []; "update:detailsOpen": [open: boolean] }>();
 
 const caps = computed(() => props.engine.capabilities);
-const current = computed(() => props.engine.name === state.engine);
-const isDefault = computed(() => props.engine.name === state.serverDefault);
+// 只有合成引擎才有的能力；设计模型为 null
+const synthCaps = computed(() => ("emotion_modes" in caps.value ? caps.value : null));
+const current = computed(() => !!synthCaps.value && props.engine.name === state.engine);
+const isDefault = computed(() => !!synthCaps.value && props.engine.name === state.serverDefault);
 
 const status = computed<[string, Spec]>(() => {
   const e = props.engine;
@@ -64,10 +67,15 @@ const info = computed(() => Object.entries(props.engine.info || {}).filter(([, v
           <span v-else class="tag">{{ tk("engine.anyLanguage") }}</span>
         </dd>
       </div>
-      <div>
+      <div v-if="synthCaps">
         <dt>{{ tk("engine.cap.emotion") }}</dt>
         <dd>
-          <span v-for="m in EMOTION_MODES" :key="m" class="tag" :class="{ 'is-off': !caps.emotion_modes.includes(m) }">
+          <span
+            v-for="m in EMOTION_MODES"
+            :key="m"
+            class="tag"
+            :class="{ 'is-off': !synthCaps.emotion_modes.includes(m) }"
+          >
             {{ tk(`mode.${m}`) }}
           </span>
         </dd>
@@ -75,7 +83,9 @@ const info = computed(() => Object.entries(props.engine.info || {}).filter(([, v
       <div>
         <dt>{{ tk("engine.cap.other") }}</dt>
         <dd>
-          <span class="tag" :class="{ 'is-off': !caps.streaming }">{{ tk("engine.cap.streaming") }}</span>
+          <span v-if="synthCaps" class="tag" :class="{ 'is-off': !synthCaps.streaming }">{{
+            tk("engine.cap.streaming")
+          }}</span>
           <span class="tag" :class="{ 'is-off': !caps.seed }">{{ tk("engine.cap.seed") }}</span>
         </dd>
       </div>
@@ -125,6 +135,7 @@ const info = computed(() => Object.entries(props.engine.info || {}).filter(([, v
       </button>
       <span class="spacer"></span>
       <button
+        v-if="synthCaps"
         type="button"
         class="btn btn-sm"
         :class="{ 'btn-primary': current }"

@@ -8,6 +8,7 @@ type Schemas = components["schemas"];
 export type TTSRequest = Schemas["TTSIn"];
 export type EmotionRequest = NonNullable<TTSRequest["emotion"]>;
 export type VoiceForm = Schemas["Body_create_voice_v1_voices_post"];
+export type DesignRequest = Schemas["DesignIn"];
 
 export type EmotionMode = "vector" | "reference" | "text";
 
@@ -45,6 +46,18 @@ export interface Engine {
 export interface EngineList {
   default: string | null;
   engines: Engine[];
+}
+
+/** design.DesignCapabilities.to_dict */
+export interface DesignCapabilities {
+  languages: string[];
+  seed: boolean;
+  options: Record<string, OptionSpec>;
+}
+
+/** runtime.DesignerHandle.describe：GET /v1/designers 里的一项 */
+export interface Designer extends Omit<Engine, "capabilities"> {
+  capabilities: DesignCapabilities;
 }
 
 /** voices.Voice.to_dict：GET /v1/voices 里的一项 */

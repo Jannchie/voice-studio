@@ -1,7 +1,7 @@
 // 接口调用、全局状态、本地持久化。各视图只通过这里交换数据。
 
 import { markRaw, reactive } from "vue";
-import type { Engine, EngineList, TTSRequest, Voice } from "./api/types";
+import type { Designer, Engine, EngineList, TTSRequest, Voice } from "./api/types";
 import type { Spec } from "./i18n";
 
 // ---- 接口 --------------------------------------------------------------------
@@ -138,6 +138,7 @@ export interface Take {
 
 export const state = reactive({
   engines: [] as Engine[],
+  designers: [] as Designer[], // 音色设计模型，可能一个都没配置
   enginesLoaded: false,
   serverDefault: null as string | null,
   engine: null as string | null, // 本次会话使用的引擎
@@ -164,10 +165,15 @@ export function setEngine(name: string | null) {
   }
 }
 
+// 设计模型和引擎一起刷新，全应用的轮询只走这一处
 export async function refreshEngines() {
   try {
-    const data = await getJSON<EngineList>("/v1/engines");
+    const [data, designers] = await Promise.all([
+      getJSON<EngineList>("/v1/engines"),
+      getJSON<{ designers: Designer[] }>("/v1/designers"),
+    ]);
     state.engines = data.engines;
+    state.designers = designers.designers;
     state.serverDefault = data.default;
     state.online = true;
     if (!engineByName(state.engine)) {

@@ -5,6 +5,7 @@ Voice Studio 是在本机运行的零样本声音克隆 Web 服务：提供一�
 与直接调用 [IndexTTS](https://github.com/index-tts/index-tts) 的推理脚本相比，Voice Studio 提供音色库、流式播放、生成记录和 HTTP API；底层模型通过适配器接入，替换或并存多个模型只需修改 `config.toml`。
 
 - 网页工作台：合成、音色库（可从长录音中裁剪片段）、引擎加载与卸载；界面语言为简体中文、English、日本語
+- 音色设计：没有录音时，以文字描述（年龄、性别、音色、语速等）生成样本语音并保存为音色，基于 Qwen3-TTS VoiceDesign
 - 情感控制：8 维情感向量、参考另一段录音的语气，或以文字描述
 - 流式输出：在 RTX 3090 上开启加速后，生成 1 秒音频约需 0.5 秒
 - HTTP API，附带 OpenAPI 文档
@@ -62,6 +63,14 @@ curl.exe -X POST http://127.0.0.1:8000/v1/tts -H "Content-Type: application/json
 
 在没有显卡或尚未下载权重的环境中调试界面与接口：将 `config.toml` 中的 `default_engine` 改为 `"fake"`，并为 IndexTTS 引擎加上 `enabled = false`。`fake` 引擎输出正弦波，不加载任何模型。
 
+用文字描述生成音色需要另装一个独立环境（Qwen3-TTS 依赖的 transformers 版本与 IndexTTS 冲突，因此在子进程中运行）。首次生成时自动下载约 4.3 GB 的模型权重：
+
+```powershell
+uv sync --project workers/qwen3-tts
+```
+
+之后在「音色库」页点击「用文字描述生成」，输入描述并生成，选中满意的一段保存。
+
 关闭 flash-attn 加速：Windows 上 flash-attn 使用社区构建 [kingbri1/flash-attention](https://github.com/kingbri1/flash-attention) 的 wheel。如不使用，删除 `pyproject.toml` 中 flash-attn 相关的几行，并在 `config.toml` 中设置 `use_accel = false`，生成速度约降低一半。
 
 ## 文档
@@ -76,4 +85,4 @@ curl.exe -X POST http://127.0.0.1:8000/v1/tts -H "Content-Type: application/json
 
 ## License
 
-代码以 [MIT](LICENSE) 许可发布。IndexTTS 模型权重不随本仓库分发，遵循 [IndexTTS 的模型许可](https://github.com/index-tts/index-tts)；flash-attn 等依赖各自遵循其许可。
+代码以 [MIT](LICENSE) 许可发布。模型权重不随本仓库分发，分别遵循 [IndexTTS](https://github.com/index-tts/index-tts) 与 [Qwen3-TTS](https://github.com/Qwen/Qwen3-TTS) 的模型许可；flash-attn 等依赖各自遵循其许可。

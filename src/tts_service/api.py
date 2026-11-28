@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import audio as audio_io
+from .design import DesignRequest
 from .domain import (
     Emotion,
     InvalidRequestError,
@@ -60,6 +61,15 @@ class TTSIn(BaseModel):
     emotion: EmotionIn | None = None
     seed: int | None = None
     format: Literal["wav", "flac"] = "wav"
+    options: dict[str, Any] = Field(default_factory=dict)
+
+
+class DesignIn(BaseModel):
+    text: str = Field(min_length=1, max_length=500, description="样本里朗读的句子")
+    instruct: str = Field(min_length=1, max_length=1000, description="对声音的文字描述")
+    designer: str | None = None
+    language: str | None = Field(None, description="zh / en / ja ……；省略或 auto 表示自动判断")
+    seed: int | None = None
     options: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -116,6 +126,24 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
         await handle.unload()
         return handle.describe()
 
+    # -- 音色设计模型
+
+    @app.get("/v1/designers")
+    async def list_designers():
+        return {"designers": [h.describe() for h in manager.designers()]}
+
+    @app.post("/v1/designers/{name}/load")
+    async def load_designer(name: str):
+        handle = manager.get_designer(name)
+        await handle.load()
+        return handle.describe()
+
+    @app.post("/v1/designers/{name}/unload")
+    async def unload_designer(name: str):
+        handle = manager.get_designer(name)
+        await handle.unload()
+        return handle.describe()
+
     # -- 音色
 
     @app.get("/v1/voices")
@@ -136,6 +164,19 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
     ):
         ref = audio_io.load_reference(file.file, start, end, normalize)
         return voices.create(id, name, ref, note, overwrite).to_dict()
+
+    @app.post("/v1/voices/design", responses={200: {"content": {"audio/wav": {}}}})
+    async def design_voice(body: DesignIn):
+        """按文字描述生成一段样本语音，只返回音频不保存；满意后用 POST /v1/voices 存进音色库。"""
+        handle = manager.get_designer(body.designer)
+        language = None if body.language in (None, "", "auto") else body.language
+        result = await handle.design(DesignRequest(body.text, body.instruct, language, body.seed, body.options))
+        data = await run_in_threadpool(audio_io.encode, result.audio)
+        return Response(data, media_type="audio/wav", headers={
+            "X-Designer": handle.name,
+            "X-Audio-Duration": f"{result.audio.duration:.3f}",
+            "X-Elapsed": f"{result.elapsed:.3f}",
+        })
 
     @app.get("/v1/voices/{voice_id}/audio")
     async def voice_audio(voice_id: str):
