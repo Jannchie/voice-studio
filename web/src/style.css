@@ -624,7 +624,8 @@ code.mono {
     transform 0.06s,
     box-shadow 0.12s;
 }
-.btn:hover:not(:disabled):not([aria-disabled="true"]) {
+/* :where() 把权重压到和 .btn 一样，下面 .btn-primary / .btn-danger / .btn-ghost 自己的悬停样式才能生效 */
+.btn:where(:hover:not(:disabled):not([aria-disabled="true"])) {
   background: var(--surface-2);
   border-color: var(--muted);
 }
