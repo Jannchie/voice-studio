@@ -1,0 +1,27 @@
+# 接入新模型
+
+每个模型由一个适配器接入。适配器继承 `tts_service.engine.TTSEngine`，HTTP 层与前端不需要修改。
+
+## 实现适配器
+
+1. 实现 `capabilities`、`load`、`unload`、`loaded`、`synthesize`；支持流式输出的模型再覆盖 `stream`。
+2. 在 `capabilities` 中声明支持的语言、情感模式与引擎参数（`OptionSpec`，含类型、默认值、取值范围和多语言说明）。请求在到达适配器前按此校验，适配器内无需重复检查；前端根据声明生成参数控件。
+3. 在 `config.toml` 中添加一节：
+
+```toml
+[engines.my-model]
+adapter = "my_package.my_module:MyEngine"   # 或在 runtime.BUILTIN_ADAPTERS 中注册简称
+preload = false                             # true 表示启动时加载
+[engines.my-model.options]                 # 原样传给构造函数
+model_dir = "./models/my-model"
+```
+
+`options` 中以 `./` 或 `../` 开头的字符串视为相对 `config.toml` 所在目录的路径。
+
+## 运行约束
+
+- 适配器模块仅在配置中启用时导入，未使用的模型无需安装其依赖。
+- 每个引擎独占一个工作线程，所有调用串行执行，适配器内部无需加锁。
+- 若新模型的依赖与 IndexTTS 冲突，可将其作为独立进程运行，再编写一个通过 HTTP 调用该进程的适配器。
+
+可参考 `tts_service/adapters/fake.py`（最小实现）与 `tts_service/adapters/indextts.py`。
