@@ -1,12 +1,12 @@
 """HTTP 层：把 JSON / 表单转换成领域类型，再交给 runtime。"""
 from __future__ import annotations
 
-import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -26,7 +26,6 @@ from .domain import (
 from .runtime import EngineManager
 from .voices import VoiceStore
 
-log = logging.getLogger(__name__)
 STATIC_DIR = Path(__file__).parent / "static"
 
 
@@ -123,8 +122,9 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
     async def list_voices():
         return [v.to_dict() for v in voices.list()]
 
+    # 普通 def：FastAPI 会放进线程池执行，解码大文件时不阻塞事件循环
     @app.post("/v1/voices", status_code=201)
-    async def create_voice(
+    def create_voice(
         file: Annotated[UploadFile, File(description="参考音频，wav / flac / ogg / mp3")],
         id: Annotated[str, Form()],
         name: Annotated[str, Form()] = "",
@@ -134,13 +134,7 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
         note: Annotated[str, Form()] = "",
         overwrite: Annotated[bool, Form()] = False,
     ):
-        if start is not None and end is not None and end <= start:
-            raise InvalidRequestError("end 必须大于 start")
-        raw = audio_io.read_audio(await file.read())
-        ref = audio_io.prepare_reference(raw, start, end, normalize)
-        if ref.duration > 30:
-            raise InvalidRequestError(
-                f"参考音频 {ref.duration:.1f} 秒太长，请用 start / end 截取 5～15 秒")
+        ref = audio_io.load_reference(file.file, start, end, normalize)
         return voices.create(id, name, ref, note, overwrite).to_dict()
 
     @app.get("/v1/voices/{voice_id}/audio")
@@ -158,7 +152,7 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
     async def tts(body: TTSIn):
         handle = manager.get(body.engine)
         result = await handle.synthesize(to_domain(body))
-        data = audio_io.encode(result.audio, body.format)
+        data = await run_in_threadpool(audio_io.encode, result.audio, body.format)
         return Response(
             data,
             media_type=f"audio/{body.format}",
@@ -185,9 +179,9 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
             yield audio_io.streaming_wav_header(first.sample_rate)
             yield audio_io.to_pcm16(first.samples)
             async for chunk in chunks:
-                if chunk.sample_rate != first.sample_rate:
-                    log.warning("流式分段采样率不一致：%s != %s", chunk.sample_rate, first.sample_rate)
-                yield audio_io.to_pcm16(chunk.samples)
+                # WAV 头已经按第一段的采样率发出去了，后续分段统一到这个采样率
+                samples = audio_io.resample(chunk.samples, chunk.sample_rate, first.sample_rate)
+                yield audio_io.to_pcm16(samples)
 
         return StreamingResponse(body_iter(), media_type="audio/wav",
                                  headers={"X-Engine": handle.name})
@@ -197,11 +191,6 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
     @app.get("/v1/health")
     async def health():
         return {"ok": True, "engines": {h.name: h.engine.loaded for h in manager.all()}}
-
-    @app.get("/v1/emotions")
-    async def emotions():
-        from .domain import EMOTIONS
-        return list(EMOTIONS)
 
     app.mount("/", NoCacheStaticFiles(directory=STATIC_DIR, html=True), name="static")
     return app

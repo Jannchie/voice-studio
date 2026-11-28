@@ -7,14 +7,15 @@
 // localize() 按当前语言把规格填成真正的文字和属性。切换语言时对整页再跑一遍 localize()，
 // 所有文字原地更新，不需要重建界面，也就不会丢草稿、记录和正在进行的生成。
 //
-// 消息里的占位符：{name} 原样插入；{s:2} 两位小数；{v:pct} 百分比；{n:int} 带分组的整数；
+// 消息里的占位符：{name} 原样插入；{s:2} 两位小数；{v:pct} 百分比；
 // {at:time|date|when|ago} 时间；{code:lang} 语言名；{t:clock} 分:秒。
-// 参数值写成 { $t: 键 | [键, 参数] } 表示“先把它翻译了再插进来”。
+// 参数值写成 { $t: 键 | [键, 参数] } 表示“先把它翻译了再插进来”；
+// 写成 { $l: { "zh-CN": "…", en: "…" } } 表示服务端给的多语言文字，按当前语言挑一条。
 // 复数：词典值写成 { one: "…", other: "…" }，按参数 n 选。
 
 import LOCALES from "./locales/index.js";
 
-export const FALLBACK_LOCALE = "en";
+const FALLBACK_LOCALE = "en";
 const STORE_KEY = "tts.locale";
 const DICTS = new Map(LOCALES.map((d) => [d.$code, d]));
 export const DEV = /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost|.*\.test)$/.test(location.hostname);
@@ -25,12 +26,11 @@ const listeners = new Set();
 const warned = new Set();
 
 export const availableLocales = () => LOCALES.map((d) => ({ code: d.$code, name: d.$name }));
-export const getLocale = () => current;
 
 // ---- 选语言 ------------------------------------------------------------------
 
 // 从一串 BCP-47 标签里挑出第一个我们有词典的：先精确匹配，再只比主语言（zh-TW → zh-CN）
-export function matchLocale(tags) {
+function matchLocale(tags) {
   const codes = [...DICTS.keys()];
   for (const tag of tags) {
     const lower = String(tag || "").toLowerCase();
@@ -57,7 +57,7 @@ export function browserLocale() {
   return matchLocale(browser) || FALLBACK_LOCALE;
 }
 
-export function detectLocale() {
+function detectLocale() {
   return savedLocale() || browserLocale();
 }
 
@@ -165,7 +165,6 @@ export function formatValue(value, style) {
       minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false,
     })).format(n);
   }
-  if (style === "int") return cached("int", () => new Intl.NumberFormat(current, { maximumFractionDigits: 0 })).format(n);
   if (style === "pct") return cached("pct", () => new Intl.NumberFormat(current, { style: "percent", maximumFractionDigits: 0 })).format(n);
   if (style === "clock") {
     const s = Math.max(0, n) + 0.05;
@@ -175,12 +174,13 @@ export function formatValue(value, style) {
   return String(value);
 }
 
-export const languageName = (code) => formatValue(code, "lang");
-
 // ---- 翻译 --------------------------------------------------------------------
 
-const escapeHtml = (s) =>
-  String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+export const escapeHtml = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+// 服务端给的多语言文字：当前语言 → 英文 → 随便哪一条
+const pickLocalized = (texts) => texts?.[current] ?? texts?.[FALLBACK_LOCALE] ?? Object.values(texts ?? {})[0] ?? "";
 
 function translate(spec, asHtml) {
   const [key, args] = Array.isArray(spec) ? spec : [spec];
@@ -194,9 +194,10 @@ function translate(spec, asHtml) {
   return message.replace(/\{(\w+)(?::(\w+))?\}/g, (whole, name, style) => {
     if (!args || !Object.hasOwn(args, name)) return whole;
     const value = args[name];
-    const text = value && typeof value === "object" && Object.hasOwn(value, "$t")
-      ? translate(value.$t, false)
-      : formatValue(value, style);
+    const text = !value || typeof value !== "object" ? formatValue(value, style)
+      : Object.hasOwn(value, "$t") ? translate(value.$t, false)
+        : Object.hasOwn(value, "$l") ? pickLocalized(value.$l)
+          : formatValue(value, style);
     return asHtml ? escapeHtml(text) : text;
   });
 }

@@ -4,7 +4,7 @@ import * as ui from "./ui.js";
 import { tx, bind, localize, formatValue } from "./i18n.js";
 import { state, on, emit, request, refreshVoices, voiceById, voiceAudioUrl, scriptLang, errorSpec } from "./store.js";
 
-const { el, esc, icon } = ui;
+const { el, esc, icon, langAttr } = ui;
 
 const ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const MAX_LEN = 30;
@@ -15,7 +15,8 @@ const hueOf = (s) => {
   return h;
 };
 const sizeOf = (bytes) => (bytes >= 1048576 ? `${formatValue(bytes / 1048576, "1")} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
-const langAttr = (text) => { const l = scriptLang(text); return l ? ` lang="${l}"` : ""; };
+// 名字、备注这类用户内容：有假名就标成日语，其余跟界面走
+const contentLang = (text) => langAttr(scriptLang(text));
 
 function slugify(name) {
   return name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9_-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-_]+|-+$/g, "").slice(0, 40);
@@ -55,15 +56,15 @@ export function initVoices(root) {
       const card = el(`
         <article class="voice-card" data-id="${esc(v.id)}">
           <header class="voice-head">
-            <span class="avatar" style="--hue: ${hueOf(v.id)}" aria-hidden="true"${langAttr(v.name)}>${esc([...v.name][0] || "?")}</span>
+            <span class="avatar" style="--hue: ${hueOf(v.id)}" aria-hidden="true"${contentLang(v.name)}>${esc([...v.name][0] || "?")}</span>
             <div class="voice-title">
-              <h3${langAttr(v.name)}>${esc(v.name)}</h3>
+              <h3${contentLang(v.name)}>${esc(v.name)}</h3>
               <code class="mono">${esc(v.id)}</code>
             </div>
             <button type="button" class="icon-btn voice-del" data-act="delete" ${tx({ "aria-label": ["voices.deleteAria", { name: v.name }], "data-tip": "common.delete" })}>${icon("trash")}</button>
           </header>
           <div data-slot="player"></div>
-          ${v.note ? `<p class="voice-note"${langAttr(v.note)}>${esc(v.note)}</p>` : ""}
+          ${v.note ? `<p class="voice-note"${contentLang(v.note)}>${esc(v.note)}</p>` : ""}
           <footer class="voice-foot">
             <span class="voice-meta num" ${tx(["voices.meta", { s: v.duration, at: v.created_at * 1000 }])}></span>
             <button type="button" class="btn btn-sm" data-act="use"><span ${tx("voices.use")}></span>${icon("arrow-right")}</button>
@@ -177,7 +178,8 @@ export function initVoices(root) {
     const overwrite = ui.checkbox({ label: "voices.add.overwrite", onChange: validate });
     overwriteSlot.append(overwrite.root);
 
-    let trim = null; // 能解码时是裁剪器
+    let trim = null; // 能解码时是裁剪器（trimBuffer 是解码出来的音频）
+    let trimBuffer = null;
     let manual = null; // 解码失败时退回到手填 { start, end }
     let saving = false;
     let idTouched = false;
@@ -197,11 +199,6 @@ export function initVoices(root) {
     });
     idInput.addEventListener("input", () => { idTouched = true; validate(); });
 
-    function selection() {
-      if (trim) return { start: trim.start, end: trim.end, total: trim.total, length: trim.end - trim.start };
-      return null;
-    }
-
     function validate() {
       const id = idInput.value.trim();
       let idSpec = null;
@@ -215,8 +212,8 @@ export function initVoices(root) {
       if (idSpec) bind(idError, idSpec);
       idError.hidden = !idSpec || (existing && overwrite.checked);
       idInput.classList.toggle("is-invalid", !idOk);
-      const sel = selection();
-      const lenOk = sel ? sel.length >= 1 && sel.length <= MAX_LEN + 0.001 : true;
+      const length = trim ? trim.end - trim.start : null;
+      const lenOk = length == null || (length >= 1 && length <= MAX_LEN + 0.001);
       const manualOk = !manual || manual.start.value == null || manual.end.value == null || manual.end.value > manual.start.value;
       saveBtn.disabled = saving || !idOk || !lenOk || !manualOk || (!trim && !manual);
       return !saveBtn.disabled;
@@ -228,6 +225,7 @@ export function initVoices(root) {
       const total = buffer.duration;
       const long = total > MAX_LEN;
       trimEl.innerHTML = "";
+      trimBuffer = buffer;
       trim = ui.trimmer({
         buffer, start: 0, end: long ? Math.min(15, total) : total, maxLength: MAX_LEN,
         onChange: (a, b) => { startField.value = a; endField.value = b; paintLen(); },
@@ -242,21 +240,11 @@ export function initVoices(root) {
         </div>`);
       const startField = ui.numberField({
         label: "trim.startLabel", value: trim.start, min: 0, max: total, step: 0.1, decimals: 1, suffix: "unit.second",
-        onChange: (v) => {
-          const a = Math.min(v ?? 0, trim.end - Math.min(1, total));
-          trim.set(a, trim.end);
-          startField.value = trim.start;
-          paintLen();
-        },
+        onChange: (v) => trim.set(Math.min(v ?? 0, trim.end - Math.min(1, total)), trim.end),
       });
       const endField = ui.numberField({
         label: "trim.endLabel", value: trim.end, min: 0, max: +total.toFixed(2), step: 0.1, decimals: 1, suffix: "unit.second",
-        onChange: (v) => {
-          const b = Math.max(v ?? total, trim.start + Math.min(1, total));
-          trim.set(trim.start, b);
-          endField.value = trim.end;
-          paintLen();
-        },
+        onChange: (v) => trim.set(trim.start, Math.max(v ?? total, trim.start + Math.min(1, total))),
       });
       bar.querySelector('[data-slot="start"]').replaceWith(startField.root);
       bar.querySelector('[data-slot="end"]').replaceWith(endField.root);
@@ -277,9 +265,6 @@ export function initVoices(root) {
         chip.addEventListener("click", () => {
           const a = Math.min(trim.start, total - n);
           trim.set(a, a + n);
-          startField.value = trim.start;
-          endField.value = trim.end;
-          paintLen();
         });
         quick.append(chip);
       }
@@ -341,17 +326,17 @@ export function initVoices(root) {
       const id = idInput.value.trim();
       const name = nameInput.value.trim() || id;
       const fd = new FormData();
-      fd.append("file", file, file.name);
-      fd.append("id", id);
-      fd.append("name", name);
-      const sel = selection();
-      if (sel && (sel.start > 0.005 || sel.end < sel.total - 0.005)) {
-        fd.append("start", String(sel.start));
-        fd.append("end", String(sel.end));
-      } else if (manual) {
+      if (trim) {
+        // 浏览器能解码：在本地截出选区再上传，原文件再大也只传这几秒
+        fd.append("file", ui.encodeWav(trimBuffer, trim.start, trim.end), `${baseName}.wav`);
+      } else {
+        // 解码不了：原文件整个传上去，起止时间交给服务端裁
+        fd.append("file", file, file.name);
         if (manual.start.value != null) fd.append("start", String(manual.start.value));
         if (manual.end.value != null) fd.append("end", String(manual.end.value));
       }
+      fd.append("id", id);
+      fd.append("name", name);
       fd.append("normalize", normalize.checked ? "true" : "false");
       fd.append("note", noteInput.value.trim());
       fd.append("overwrite", overwrite.checked ? "true" : "false");

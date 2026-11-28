@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
+.claude/
 
 # 本地数据：音色库里是真人录音，模型权重体积很大，都不进仓库
 data/

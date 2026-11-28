@@ -37,7 +37,6 @@ export default {
   "toast.close": "Dismiss",
 
   "dropzone.title": "Drop a recording here",
-  "dropzone.sub": "or click to choose a file",
 
   "player.audio": "audio",
   "player.result": "result",
@@ -139,7 +138,6 @@ export default {
   "synth.opts.reset": "Restore all defaults",
   "synth.opts.changed": "{n} changed",
   "synth.opts.default": "All defaults",
-  "synth.opts.placeholder": "default",
   "synth.sum.langAuto": "Auto language",
   "synth.sum.seedFixed": "Fixed seed",
   "synth.sum.seedRandom": "Random seed",

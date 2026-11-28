@@ -11,7 +11,7 @@ from collections.abc import Iterator
 import numpy as np
 import soundfile as sf
 
-from ..domain import EMOTIONS, Audio, Capabilities, SynthesisRequest, VectorEmotion
+from ..domain import EMOTIONS, Audio, Capabilities, OptionSpec, SynthesisRequest, VectorEmotion
 from ..engine import TTSEngine
 
 
@@ -20,14 +20,18 @@ class FakeEngine(TTSEngine):
         self.sample_rate = sample_rate
         self.char_seconds = char_seconds
         self._loaded = False
-        self.calls: list[SynthesisRequest] = []
         self._caps = Capabilities(
             languages=frozenset(),
             emotion_modes=frozenset({"vector", "reference", "text"}),
             emotions=frozenset(EMOTIONS),
             streaming=True,
             seed=True,
-            options={"pitch": "基础音高（Hz），默认 220"},
+            options={
+                "pitch": OptionSpec(
+                    "float", 220.0, {"zh-CN": "基础音高（Hz）", "en": "Base pitch (Hz)", "ja": "基本ピッチ（Hz）"},
+                    50.0, 1000.0, 10.0,
+                ),
+            },
         )
 
     @property
@@ -49,7 +53,6 @@ class FakeEngine(TTSEngine):
         return Audio(np.concatenate([c.samples for c in chunks]), self.sample_rate)
 
     def stream(self, request: SynthesisRequest) -> Iterator[Audio]:
-        self.calls.append(request)
         sf.info(str(request.speaker_audio))  # 确认参考音频可读
         rng = np.random.default_rng(request.seed)
         pitch = float(request.options.get("pitch", 220.0))

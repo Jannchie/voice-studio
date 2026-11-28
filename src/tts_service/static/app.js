@@ -2,7 +2,7 @@
 
 import * as ui from "./ui.js";
 import {
-  t, bind, unbind, localize, availableLocales, getLocale, setLocale, onLocaleChange, checkDictionaries,
+  t, bind, unbind, localize, availableLocales, onLocaleChange, checkDictionaries,
   AUTO, browserLocale, getPreference, setPreference,
 } from "./i18n.js";
 import { state, on, currentEngine, refreshEngines, refreshVoices, loadHistory, loadLocal, saveLocal, errorSpec } from "./store.js";
@@ -162,15 +162,20 @@ async function boot() {
 }
 boot();
 
-// 定时刷新引擎状态；页面不可见时暂停，断线恢复后顺便把音色也拉回来
+// 定时刷新引擎状态（全应用只有这一处轮询）：在引擎页、正在生成或断线时每 4 秒一次；
+// 正在等模型加载时每 2 秒一次，好让“加载中”及时变成“生成中”。页面不可见时暂停，
+// 断线恢复后顺便把音色也拉回来。
 let wasOnline = true;
+let pollTick = 0;
 setInterval(async () => {
+  pollTick++;
   if (document.hidden) return;
-  if (currentRoute !== "engines" && state.online && !state.busy) return;
+  const loadingModel = state.busy && !currentEngine()?.loaded;
+  if (!loadingModel && (pollTick % 2 || (currentRoute !== "engines" && state.online && !state.busy))) return;
   await refreshEngines().catch(() => {});
   if (state.online && !wasOnline) refreshVoices().catch(() => {});
   wasOnline = state.online;
-}, 4000);
+}, 2000);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) refreshEngines().catch(() => {});
 });

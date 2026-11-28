@@ -5,7 +5,9 @@
 // 文字约定：凡是界面文案，参数传的都是 i18n 规格（键，或 [键, 参数]）；
 // 用户内容（音色名、引擎名……）才传字面量，对应的字段名是 label / hint。
 
-import { DEV, t, tk, tx, bind, localize, onLocaleChange } from "./i18n.js";
+import { DEV, t, tk, tx, bind, localize, onLocaleChange, formatValue, escapeHtml as esc } from "./i18n.js";
+
+export { esc };
 
 // 图标来自 Jannchie Icons（https://icons.jannchie.com）。用到哪些图标登记在 icons.json 里，
 // scripts/build_icons.py 按它生成同源的 icons.svg；这里只是引用其中的 <symbol>，颜色跟随文字。
@@ -31,8 +33,8 @@ if (DEV) {
   }).catch(() => {});
 }
 
-export const esc = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// 用户内容的 lang 属性（决定汉字用中文还是日文字形）；没有语言就什么都不加
+export const langAttr = (code) => (code ? ` lang="${esc(code)}"` : "");
 
 export function el(html) {
   const tpl = document.createElement("template");
@@ -44,27 +46,31 @@ export function el(html) {
 
 // 一段文字：给了 i18n 规格就绑定，否则当字面量转义输出
 const textTag = (cls, literal, spec, tag = "span", lang = "") => {
-  const attrs = `${cls ? ` class="${cls}"` : ""}${lang ? ` lang="${esc(lang)}"` : ""}`;
+  const attrs = `${cls ? ` class="${cls}"` : ""}${langAttr(lang)}`;
   return spec ? `<${tag}${attrs} ${tx(spec)}></${tag}>` : `<${tag}${attrs}>${esc(literal)}</${tag}>`;
 };
 
 let uid = 0;
 const nextId = (p) => `${p}-${++uid}`;
-const cssVar = (node, name) => getComputedStyle(node).getPropertyValue(name).trim();
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
-export const fmtClock = (s) => {
-  if (!Number.isFinite(s) || s < 0) s = 0;
-  s += 0.05; // 7.99 秒的录音显示成 0:08，而不是 0:07
-  return `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-};
+const clock = (s) => formatValue(s, "clock");
 
-// 主题切换时需要重画 canvas
+// 主题或语言切换时需要重画 canvas。波形的两个颜色也在这时重新读：
+// getComputedStyle 不便宜，平时用缓存，不跟着每一帧去取。
 const redrawers = new Set();
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => redrawers.forEach((f) => f()));
-onLocaleChange(() => redrawers.forEach((f) => f()));
-new MutationObserver(() => redrawers.forEach((f) => f()))
-  .observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+let waveColors = null;
+function getWaveColors(node) {
+  if (waveColors) return waveColors;
+  const style = getComputedStyle(node);
+  const colors = { accent: style.getPropertyValue("--accent").trim(), rest: style.getPropertyValue("--wave-rest").trim() };
+  if (colors.accent) waveColors = colors; // 元素还没挂到页面上时读不到，先不缓存
+  return colors;
+}
+const redrawAll = () => { waveColors = null; redrawers.forEach((f) => f()); };
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redrawAll);
+onLocaleChange(redrawAll);
+new MutationObserver(redrawAll).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
 // ---- 悬浮提示 ----------------------------------------------------------------
 // 给元素加 data-tip="文字" 即可；鼠标悬停或键盘聚焦时出现。
@@ -143,17 +149,13 @@ export function select({ options = [], value = null, placeholder = "common.selec
     menu,
     get value() { return current; },
     set value(v) { current = v; renderValue(); if (isOpen) renderMenu(); },
-    get options() { return opts; },
-    setOptions(list, { keep = true } = {}) {
+    setOptions(list) {
       opts = list;
-      if (!keep || !opts.some((o) => o.value === current && !o.disabled)) {
-        current = opts.find((o) => !o.disabled)?.value ?? null;
-      }
+      if (!opts.some((o) => o.value === current && !o.disabled)) current = opts.find((o) => !o.disabled)?.value ?? null;
       renderValue();
       if (isOpen) renderMenu();
     },
     set disabled(d) { trigger.disabled = d; if (d) close(); },
-    focus: () => trigger.focus(),
     contains: (n) => root.contains(n) || menu.contains(n),
     close,
   };
@@ -364,40 +366,33 @@ export function segmented({ options = [], value = null, label = "", onChange = (
 
 // ---- 开关 / 复选框 -----------------------------------------------------------
 
-export function toggle({ label = "", hint = "", checked = false, bare = false, onChange = () => {} } = {}) {
-  // bare：只画开关本身，文字由外面的行来提供（label 仍作为无障碍名称）
-  const root = el(`
-    <button type="button" class="switch${bare ? " switch-bare" : ""}" role="switch" aria-checked="${checked}"${bare ? ` ${tx({ "aria-label": label })}` : ""}>
-      ${bare ? "" : `<span class="switch-text"><span class="switch-label" ${tx(label)}></span><small class="switch-hint"${hint ? ` ${tx(hint)}` : " hidden"}></small></span>`}
-      <span class="switch-track"><span class="switch-thumb"></span></span>
-    </button>`);
+// 两者只是长相不同：状态都记在 aria-checked 上，点一下翻转
+function checkable(root, checked, onChange) {
   let state = checked;
-  const hintEl = root.querySelector(".switch-hint");
   const api = {
     root,
     get checked() { return state; },
     set checked(v) { state = !!v; root.setAttribute("aria-checked", String(state)); },
     set disabled(d) { root.disabled = d; },
-    set hint(spec) { if (hintEl) { if (spec) bind(hintEl, spec); hintEl.hidden = !spec; } },
   };
   root.addEventListener("click", () => { api.checked = !state; onChange(state); });
   return api;
 }
 
+export function toggle({ label = "", checked = false, bare = false, onChange = () => {} } = {}) {
+  // bare：只画开关本身，文字由外面的行来提供（label 仍作为无障碍名称）
+  return checkable(el(`
+    <button type="button" class="switch${bare ? " switch-bare" : ""}" role="switch" aria-checked="${checked}"${bare ? ` ${tx({ "aria-label": label })}` : ""}>
+      ${bare ? "" : `<span class="switch-text"><span class="switch-label" ${tx(label)}></span></span>`}
+      <span class="switch-track"><span class="switch-thumb"></span></span>
+    </button>`), checked, onChange);
+}
+
 export function checkbox({ label = "", checked = false, onChange = () => {} } = {}) {
-  const root = el(`
+  return checkable(el(`
     <button type="button" class="checkbox" role="checkbox" aria-checked="${checked}">
       <span class="checkbox-box">${icon("check")}</span><span class="checkbox-label" ${tx(label)}></span>
-    </button>`);
-  let state = checked;
-  const api = {
-    root,
-    get checked() { return state; },
-    set checked(v) { state = !!v; root.setAttribute("aria-checked", String(state)); },
-    set disabled(d) { root.disabled = d; },
-  };
-  root.addEventListener("click", () => { api.checked = !state; onChange(state); });
-  return api;
+    </button>`), checked, onChange);
 }
 
 // ---- 滑块 --------------------------------------------------------------------
@@ -482,19 +477,18 @@ export function numberField({ value = null, min = -Infinity, max = Infinity, ste
   const input = root.querySelector("input");
   const [dec, inc] = root.querySelectorAll(".numfield-btn");
   let v = value;
-  let lo = min, hi = max;
 
   const fmt = (x) => (x == null ? "" : decimals ? x.toFixed(decimals) : String(Math.round(x)));
   function paint() {
     input.value = fmt(v);
     if (v == null) input.removeAttribute("aria-valuenow"); else input.setAttribute("aria-valuenow", v);
-    if (Number.isFinite(lo)) input.setAttribute("aria-valuemin", lo);
-    if (Number.isFinite(hi)) input.setAttribute("aria-valuemax", hi);
+    if (Number.isFinite(min)) input.setAttribute("aria-valuemin", min);
+    if (Number.isFinite(max)) input.setAttribute("aria-valuemax", max);
   }
   function commit(x, notify = true) {
     let n = x;
     if (n == null || Number.isNaN(n)) n = allowEmpty ? null : v;
-    if (n != null) n = +clamp(n, lo, hi).toFixed(decimals);
+    if (n != null) n = +clamp(n, min, max).toFixed(decimals);
     const changed = n !== v;
     v = n;
     paint();
@@ -506,7 +500,7 @@ export function numberField({ value = null, min = -Infinity, max = Infinity, ste
   };
   const bump = (d) => {
     const cur = parse() ?? v;
-    commit(cur == null ? (base ?? (Number.isFinite(lo) ? lo : 0)) : cur + d);
+    commit(cur == null ? (base ?? (Number.isFinite(min) ? min : 0)) : cur + d);
   };
 
   input.addEventListener("blur", () => commit(parse()));
@@ -535,11 +529,8 @@ export function numberField({ value = null, min = -Infinity, max = Infinity, ste
   paint();
   return {
     root,
-    input,
     get value() { return v; },
-    set value(x) { v = x == null ? null : +clamp(x, lo, hi).toFixed(decimals); paint(); },
-    setRange(a, b) { lo = a; hi = b; paint(); },
-    set invalid(b) { root.classList.toggle("is-invalid", !!b); },
+    set value(x) { v = x == null ? null : +clamp(x, min, max).toFixed(decimals); paint(); },
   };
 }
 
@@ -586,7 +577,7 @@ export function disclosure({ title = "", summary = [], open = false, content, on
 // ---- 文件拖放区 --------------------------------------------------------------
 // 隐藏的 <input type=file> 只用来唤起系统文件选择器，外观和拖放全部自己做。
 
-export function dropzone({ accept = "audio/*,.wav,.flac,.ogg,.mp3", title = "dropzone.title", sub = "dropzone.sub", onFile = () => {} } = {}) {
+export function dropzone({ accept = "audio/*,.wav,.flac,.ogg,.mp3", title, sub, onFile }) {
   const subId = nextId("dz");
   const root = el(`
     <div class="dropzone" role="button" tabindex="0" ${tx({ "aria-label": title })} aria-describedby="${subId}">
@@ -625,7 +616,7 @@ export function dropzone({ accept = "audio/*,.wav,.flac,.ogg,.mp3", title = "dro
 
 const PEAK_BUCKETS = 600;
 
-export function computePeaks(samples, buckets = PEAK_BUCKETS) {
+function computePeaks(samples, buckets = PEAK_BUCKETS) {
   const out = new Float32Array(buckets);
   const size = samples.length / buckets;
   for (let i = 0; i < buckets; i++) {
@@ -647,6 +638,28 @@ export async function decodeAudio(arrayBuffer) {
   return decodeCtx.decodeAudioData(arrayBuffer);
 }
 
+// 把 AudioBuffer 里 [start, end] 秒这一段混成单声道，编码成 16 位 PCM 的 WAV（采样率不变）。
+// 上传裁剪好的音色时用：不管原文件多大，传上去的只有选中的那几秒。
+export function encodeWav(buffer, start = 0, end = buffer.duration) {
+  const rate = buffer.sampleRate;
+  const from = clamp(Math.round(start * rate), 0, buffer.length);
+  const n = clamp(Math.round(end * rate), from, buffer.length) - from;
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+  const out = new DataView(new ArrayBuffer(44 + n * 2));
+  const ascii = (offset, text) => { for (let i = 0; i < text.length; i++) out.setUint8(offset + i, text.charCodeAt(i)); };
+  ascii(0, "RIFF"); out.setUint32(4, 36 + n * 2, true); ascii(8, "WAVE");
+  ascii(12, "fmt "); out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 1, true);
+  out.setUint32(24, rate, true); out.setUint32(28, rate * 2, true); out.setUint16(32, 2, true); out.setUint16(34, 16, true);
+  ascii(36, "data"); out.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (const ch of channels) sum += ch[from + i];
+    const sample = clamp(sum / channels.length, -1, 1);
+    out.setInt16(44 + i * 2, sample < 0 ? sample * 32768 : sample * 32767, true);
+  }
+  return new Blob([out], { type: "audio/wav" });
+}
+
 function setupCanvas(canvas) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return null;
@@ -662,8 +675,10 @@ function setupCanvas(canvas) {
 }
 
 // 把 peaks 画成一排圆角竖条；colorAt(中心位置 0..1) 决定每条的颜色
-function drawBars(ctx, w, h, peaks, colorAt, { bar = 3, gap = 2, gain = 1 } = {}) {
-  const n = Math.max(1, Math.floor((w + gap) / (bar + gap)));
+const BAR = 3, GAP = 2;
+const barCount = (w) => Math.max(1, Math.floor((w + GAP) / (BAR + GAP)));
+function drawBars(ctx, w, h, peaks, colorAt, gain = 1) {
+  const n = barCount(w), bar = BAR, gap = GAP;
   for (let i = 0; i < n; i++) {
     let peak = 0;
     if (peaks) {
@@ -727,45 +742,46 @@ export function player(source, { autoplay = false, startAt = 0, lazy = false, la
     url,
     play() {
       if (dead) return;
-      if (nowPlaying && nowPlaying !== api) nowPlaying.pause();
-      nowPlaying = api;
+      claimPlayback(api);
       load();
       return audio.play().catch(() => {});
     },
     pause() { audio.pause(); },
-    get playing() { return !audio.paused; },
     destroy() {
       dead = true;
       audio.pause();
       audio.removeAttribute("src");
       cancelAnimationFrame(raf);
-      redrawers.delete(draw);
+      redrawers.delete(refresh);
       ro.disconnect();
       io?.disconnect();
-      if (nowPlaying === api) nowPlaying = null;
+      releasePlayback(api);
       if (isBlob) URL.revokeObjectURL(url);
     },
   };
 
+  const progress = () => { const d = duration(); return d ? audio.currentTime / d : 0; };
+
+  // 波形每一帧都要画，所以这里只画，不碰 DOM
   function draw() {
     const c = setupCanvas(canvas);
     if (!c) return;
-    const d = duration();
-    const progress = d ? audio.currentTime / d : 0;
-    const played = cssVar(root, "--accent"), rest = cssVar(root, "--wave-rest");
-    drawBars(c.ctx, c.w, c.h, peaks, (p) => (p <= progress ? played : rest), { gain });
-    canvas.setAttribute("aria-valuenow", Math.round(progress * 100));
-    canvas.setAttribute("aria-valuetext", t("player.position", { cur: audio.currentTime, total: d }));
+    const { accent, rest } = getWaveColors(root);
+    const at = progress();
+    drawBars(c.ctx, c.w, c.h, peaks, (p) => (p <= at ? accent : rest), gain);
   }
 
-  function updateTime() {
+  // 时间文字和无障碍数值：时间真的变了才更新（timeupdate、跳转、播放 / 暂停）
+  function paintProgress() {
     const d = duration();
-    time.textContent = audio.paused && audio.currentTime === 0 ? fmtClock(d) : `${fmtClock(audio.currentTime)} / ${fmtClock(d)}`;
+    time.textContent = audio.paused && audio.currentTime === 0 ? clock(d) : `${clock(audio.currentTime)} / ${clock(d)}`;
+    canvas.setAttribute("aria-valuenow", Math.round(progress() * 100));
+    canvas.setAttribute("aria-valuetext", t("player.position", { cur: audio.currentTime, total: d }));
   }
+  const refresh = () => { draw(); paintProgress(); };
 
   function tick() {
     draw();
-    updateTime();
     if (!audio.paused && !dead) raf = requestAnimationFrame(tick);
   }
 
@@ -786,7 +802,7 @@ export function player(source, { autoplay = false, startAt = 0, lazy = false, la
         if (!isBlob) peaksCache.set(url, { peaks, gain, duration: knownDuration });
       } catch { peaks = null; }
     }
-    if (!dead) tick();
+    if (!dead) refresh();
   }
 
   btn.addEventListener("click", () => (audio.paused ? api.play() : api.pause()));
@@ -795,23 +811,25 @@ export function player(source, { autoplay = false, startAt = 0, lazy = false, la
     btn.innerHTML = icon("pause");
     bind(btn, { "aria-label": ["player.pause", { what }] });
     cancelAnimationFrame(raf);
+    paintProgress();
     tick();
   });
   audio.addEventListener("pause", () => {
     root.classList.remove("is-playing");
     btn.innerHTML = icon("play");
     bind(btn, { "aria-label": ["player.play", { what }] });
-    tick();
+    refresh();
   });
-  audio.addEventListener("ended", () => { audio.currentTime = 0; tick(); });
-  audio.addEventListener("loadedmetadata", tick);
+  audio.addEventListener("ended", () => { audio.currentTime = 0; refresh(); });
+  audio.addEventListener("loadedmetadata", refresh);
+  audio.addEventListener("timeupdate", paintProgress);
 
   const seekTo = (t) => {
     const d = duration();
     if (!d) return;
     load();
     audio.currentTime = clamp(t, 0, Math.max(0, d - 0.01));
-    tick();
+    refresh();
   };
   const seekPointer = (e) => {
     const r = canvas.getBoundingClientRect();
@@ -835,7 +853,7 @@ export function player(source, { autoplay = false, startAt = 0, lazy = false, la
 
   const ro = new ResizeObserver(draw);
   ro.observe(canvas);
-  redrawers.add(draw);
+  redrawers.add(refresh);
   let io = null;
   if (lazy) {
     io = new IntersectionObserver((entries) => {
@@ -871,8 +889,7 @@ export function miniPlayer({ getUrl, label = "player.preview" }) {
     const url = getUrl();
     if (!url) return;
     if (url !== currentUrl) { audio.src = url; currentUrl = url; }
-    if (nowPlaying && nowPlaying !== api) nowPlaying.pause();
-    nowPlaying = api;
+    claimPlayback(api);
     audio.currentTime = 0;
     audio.play().catch(() => {});
   });
@@ -887,20 +904,16 @@ export function liveWave() {
   const peaks = [];
   let carry = 0, carryPeak = 0;
   const PER_BAR = 0.04; // 每根竖条代表 40ms
+  // 一根竖条对应一个峰值，只画最近放得下的那些；还没收到的位置留空
   function draw() {
     const c = setupCanvas(root);
     if (!c) return;
-    const bar = 3, gap = 2;
-    const n = Math.floor((c.w + gap) / (bar + gap));
-    const from = Math.max(0, peaks.length - n);
-    const color = cssVar(root, "--accent");
-    c.ctx.fillStyle = color;
-    for (let i = from; i < peaks.length; i++) {
-      const bh = Math.max(bar, Math.min(1, peaks[i] * 2.2) * c.h);
-      c.ctx.beginPath();
-      c.ctx.roundRect((i - from) * (bar + gap), (c.h - bh) / 2, bar, bh, bar / 2);
-      c.ctx.fill();
-    }
+    const n = barCount(c.w);
+    const recent = peaks.slice(-n);
+    const shown = new Float32Array(n);
+    shown.set(recent);
+    const { accent } = getWaveColors(root);
+    drawBars(c.ctx, c.w, c.h, shown, (p) => (p * n < recent.length ? accent : "transparent"), 2.2);
   }
   return {
     root,
@@ -931,7 +944,7 @@ export function trimmer({ buffer, start = 0, end = null, maxLength = 30, onChang
         </div>
         <div class="trimmer-playhead" hidden></div>
       </div>
-      <div class="trimmer-axis num"><span>0:00</span><span>${fmtClock(total)}</span></div>
+      <div class="trimmer-axis num"><span>0:00</span><span>${clock(total)}</span></div>
     </div>`);
   const stage = root.querySelector(".trimmer-stage");
   const canvas = root.querySelector(".trimmer-wave");
@@ -951,8 +964,8 @@ export function trimmer({ buffer, start = 0, end = null, maxLength = 30, onChang
   function draw() {
     const c = setupCanvas(canvas);
     if (!c) return;
-    const inside = cssVar(root, "--accent"), outside = cssVar(root, "--wave-rest");
-    drawBars(c.ctx, c.w, c.h, peaks, (p) => (p * total >= a && p * total <= b ? inside : outside), { gain });
+    const { accent, rest } = getWaveColors(root);
+    drawBars(c.ctx, c.w, c.h, peaks, (p) => (p * total >= a && p * total <= b ? accent : rest), gain);
   }
   function paint() {
     region.style.left = `${(a / total) * 100}%`;
@@ -964,15 +977,18 @@ export function trimmer({ buffer, start = 0, end = null, maxLength = 30, onChang
     root.classList.toggle("is-over", b - a > maxLength + 0.001);
     draw();
   }
-  function set(na, nb, notify = true) {
+  // 拖动、键盘和外面的数字框 / 快捷按钮都走这里。选区太短时不改，
+  // 但仍然回报一次当前选区，好让外面把显示同步回来。
+  function set(na, nb) {
     na = clamp(na, 0, total);
     nb = clamp(nb, 0, total);
-    if (nb - na < MIN) return;
-    a = round(na);
-    b = round(nb);
-    stop();
-    paint();
-    if (notify) onChange(a, b);
+    if (nb - na >= MIN - 1e-6) {
+      a = round(na);
+      b = round(nb);
+      stop();
+      paint();
+    }
+    onChange(a, b);
   }
   const toTime = (e) => {
     const r = stage.getBoundingClientRect();
@@ -1038,13 +1054,12 @@ export function trimmer({ buffer, start = 0, end = null, maxLength = 30, onChang
     try { node.stop(); } catch { /* 已经停了 */ }
     node = null;
     playhead.hidden = true;
-    if (nowPlaying === api) nowPlaying = null;
+    releasePlayback(api);
     onPlayState(false);
   }
   function play() {
     stop();
-    if (nowPlaying && nowPlaying !== api) nowPlaying.pause();
-    nowPlaying = api;
+    claimPlayback(api);
     actx ??= new AudioContext();
     actx.resume?.();
     node = actx.createBufferSource();
@@ -1072,7 +1087,7 @@ export function trimmer({ buffer, start = 0, end = null, maxLength = 30, onChang
     total,
     get start() { return a; },
     get end() { return b; },
-    set: (na, nb) => set(na, nb, false),
+    set,
     play,
     stop,
     pause: stop,
@@ -1093,7 +1108,7 @@ export function trimmer({ buffer, start = 0, end = null, maxLength = 30, onChang
 
 const FOCUSABLE = 'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]):not([hidden]):not([tabindex="-1"]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([aria-disabled="true"])';
 
-export function modal({ title = "", body, footer, role = "dialog", size = "", onClose = () => {}, dismissible = true } = {}) {
+export function modal({ title = "", body, footer, role = "dialog", size = "", onClose = () => {} } = {}) {
   const id = nextId("dlg");
   const prev = document.activeElement;
   const root = el(`
@@ -1101,7 +1116,7 @@ export function modal({ title = "", body, footer, role = "dialog", size = "", on
       <div class="dialog ${size ? `dialog-${size}` : ""}" role="${role}" aria-modal="true" aria-labelledby="${id}-title">
         <header class="dialog-head">
           <h2 id="${id}-title" ${tx(title)}></h2>
-          ${dismissible ? `<button type="button" class="icon-btn dialog-close" ${tx({ "aria-label": "common.close" })}>${icon("x")}</button>` : ""}
+          <button type="button" class="icon-btn dialog-close" ${tx({ "aria-label": "common.close" })}>${icon("x")}</button>
         </header>
         <div class="dialog-body"></div>
         <footer class="dialog-foot"></footer>
@@ -1128,7 +1143,7 @@ export function modal({ title = "", body, footer, role = "dialog", size = "", on
     if (e.key === "Escape") {
       if (openMenu) return; // 先让下拉菜单自己关
       e.preventDefault();
-      if (dismissible) close();
+      close();
     } else if (e.key === "Tab") {
       const list = [...dialog.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null);
       if (!list.length) { e.preventDefault(); return; }
@@ -1140,7 +1155,7 @@ export function modal({ title = "", body, footer, role = "dialog", size = "", on
   }
   let downOnBackdrop = false;
   root.addEventListener("pointerdown", (e) => { downOnBackdrop = e.target === root; });
-  root.addEventListener("click", (e) => { if (e.target === root && downOnBackdrop && dismissible) close(); });
+  root.addEventListener("click", (e) => { if (e.target === root && downOnBackdrop) close(); });
   root.querySelector(".dialog-close")?.addEventListener("click", () => close());
   document.addEventListener("keydown", onKey, true);
   document.body.append(root);
@@ -1169,7 +1184,7 @@ export function confirmDialog({ title, body = "", confirm = "common.ok", cancel 
 // ---- 提示条 ------------------------------------------------------------------
 
 let toastHost = null;
-export function toast(message, { type = "info", duration = 3200, action = null } = {}) {
+export function toast(message, { type = "info", action = null } = {}) {
   if (!toastHost) {
     toastHost = el('<div class="toasts" role="status" aria-live="polite"></div>');
     document.body.append(toastHost);
@@ -1189,7 +1204,7 @@ export function toast(message, { type = "info", duration = 3200, action = null }
   };
   node.querySelector(".toast-close").addEventListener("click", remove);
   node.querySelector(".toast-action")?.addEventListener("click", () => { action.run(); remove(); });
-  const arm = () => { timer = setTimeout(remove, type === "error" ? Math.max(duration, 6000) : duration); };
+  const arm = () => { timer = setTimeout(remove, type === "error" ? 6000 : 3200); };
   node.addEventListener("pointerenter", () => clearTimeout(timer));
   node.addEventListener("pointerleave", arm);
   toastHost.append(node);

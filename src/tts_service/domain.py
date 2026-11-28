@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import numpy as np
 
@@ -31,27 +31,27 @@ EmotionMode = Literal["vector", "reference", "text"]
 class VectorEmotion:
     """按情感名给权重，例如 {"happy": 0.6, "surprised": 0.3}。"""
 
+    mode: ClassVar[EmotionMode] = "vector"
     weights: Mapping[str, float]
     strength: float = 1.0
-    mode: EmotionMode = field(default="vector", init=False)
 
 
 @dataclass(frozen=True)
 class ReferenceEmotion:
     """从另一段音频里提取语气。"""
 
+    mode: ClassVar[EmotionMode] = "reference"
     audio: Path
     strength: float = 1.0
-    mode: EmotionMode = field(default="reference", init=False)
 
 
 @dataclass(frozen=True)
 class TextEmotion:
     """用自然语言描述语气；text 为空时由引擎根据正文推断。"""
 
+    mode: ClassVar[EmotionMode] = "text"
     text: str | None = None
     strength: float = 1.0
-    mode: EmotionMode = field(default="text", init=False)
 
 
 Emotion = VectorEmotion | ReferenceEmotion | TextEmotion
@@ -83,6 +83,40 @@ class Audio:
 
 
 @dataclass(frozen=True)
+class OptionSpec:
+    """一个引擎专有参数的结构化描述：前端据此渲染控件，validate_request 据此校验。"""
+
+    type: Literal["bool", "int", "float"]
+    default: bool | int | float
+    description: Mapping[str, str]
+    """语言代码 -> 说明，例如 {"zh-CN": "...", "en": "..."}；前端按界面语言挑选。"""
+    min: float | None = None
+    max: float | None = None
+    step: float | None = None
+
+    def to_dict(self) -> dict[str, Any]:
+        d: dict[str, Any] = {"type": self.type, "default": self.default, "description": dict(self.description)}
+        for key in ("min", "max", "step"):
+            if getattr(self, key) is not None:
+                d[key] = getattr(self, key)
+        return d
+
+    def check(self, name: str, value: Any) -> None:
+        # bool 是 int 的子类，要先排除
+        ok = {
+            "bool": isinstance(value, bool),
+            "int": isinstance(value, int) and not isinstance(value, bool),
+            "float": isinstance(value, (int, float)) and not isinstance(value, bool),
+        }[self.type]
+        if not ok:
+            raise InvalidRequestError(f"引擎参数 {name} 应为 {self.type}")
+        if self.type != "bool" and not (
+            (self.min is None or value >= self.min) and (self.max is None or value <= self.max)
+        ):
+            raise InvalidRequestError(f"引擎参数 {name} 超出范围 [{self.min}, {self.max}]")
+
+
+@dataclass(frozen=True)
 class Capabilities:
     languages: frozenset[str] = frozenset()
     """支持的语言；空集合表示不限制。"""
@@ -91,8 +125,8 @@ class Capabilities:
     """VectorEmotion 可用的情感名，必须是 EMOTIONS 的子集。"""
     streaming: bool = False
     seed: bool = False
-    options: Mapping[str, str] = field(default_factory=dict)
-    """引擎专有参数名 -> 说明，供文档和前端展示。"""
+    options: Mapping[str, OptionSpec] = field(default_factory=dict)
+    """引擎专有参数名 -> 结构化描述。"""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -101,7 +135,7 @@ class Capabilities:
             "emotions": [e for e in EMOTIONS if e in self.emotions],
             "streaming": self.streaming,
             "seed": self.seed,
-            "options": dict(self.options),
+            "options": {name: spec.to_dict() for name, spec in self.options.items()},
         }
 
 
@@ -141,8 +175,8 @@ def validate_request(request: SynthesisRequest, caps: Capabilities) -> None:
             unknown = set(emo.weights) - caps.emotions
             if unknown:
                 raise UnsupportedError(f"不支持的情感：{', '.join(sorted(unknown))}")
-            if any(w < 0 for w in emo.weights.values()):
-                raise InvalidRequestError("情感权重不能为负数")
+            if any(not 0.0 <= w <= 1.0 for w in emo.weights.values()):
+                raise InvalidRequestError("情感权重必须在 0 到 1 之间")
 
     if request.seed is not None and not caps.seed:
         raise UnsupportedError("该引擎不支持固定随机种子")
@@ -150,3 +184,5 @@ def validate_request(request: SynthesisRequest, caps: Capabilities) -> None:
     unknown_opts = set(request.options) - set(caps.options)
     if unknown_opts:
         raise UnsupportedError(f"未知的引擎参数：{', '.join(sorted(unknown_opts))}")
+    for name, value in request.options.items():
+        caps.options[name].check(name, value)

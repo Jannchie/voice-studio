@@ -23,6 +23,7 @@ from ..domain import (
     Audio,
     Capabilities,
     EmotionMode,
+    OptionSpec,
     ReferenceEmotion,
     SynthesisRequest,
     TextEmotion,
@@ -36,20 +37,28 @@ log = logging.getLogger(__name__)
 _INDEX_ORDER = ("happy", "angry", "sad", "afraid", "disgusted", "melancholic", "surprised", "calm")
 assert set(_INDEX_ORDER) == set(EMOTIONS)
 
-# 推理参数白名单：名字 -> 说明
+def _desc(zh: str, en: str, ja: str) -> dict[str, str]:
+    return {"zh-CN": zh, "en": en, "ja": ja}
+
+
+# 推理参数白名单。默认值与 IndexTTS 自身的默认值一致；范围只是界面上的合理区间。
 _COMMON_OPTIONS = {
-    "temperature": "采样温度，默认 0.8",
-    "top_p": "nucleus 采样，默认 0.8",
-    "top_k": "top-k 采样，默认 30",
-    "repetition_penalty": "重复惩罚，默认 10.0",
-    "max_text_tokens_per_segment": "长文本切段时每段最多的文本 token 数，默认 120",
-    "interval_silence": "段与段之间的静音毫秒数，默认 200",
-    "use_random": "情感向量模式下随机挑选情感参考，默认 false",
+    "temperature": OptionSpec("float", 0.8, _desc("采样温度", "Sampling temperature", "サンプリング温度"), 0.1, 2.0, 0.05),
+    "top_p": OptionSpec("float", 0.8, _desc("nucleus 采样阈值", "Nucleus sampling threshold", "nucleus サンプリングの閾値"), 0.0, 1.0, 0.05),
+    "top_k": OptionSpec("int", 30, _desc("top-k 采样", "Top-k sampling", "top-k サンプリング"), 1, 200, 1),
+    "repetition_penalty": OptionSpec("float", 10.0, _desc("重复惩罚", "Repetition penalty", "繰り返しペナルティ"), 1.0, 20.0, 0.5),
+    "max_text_tokens_per_segment": OptionSpec(
+        "int", 120, _desc("长文本切段时每段的最大 token 数", "Max text tokens per segment", "長文分割時の 1 区間あたり最大トークン数"), 20, 300, 10),
+    "interval_silence": OptionSpec(
+        "int", 200, _desc("段间静音（毫秒）", "Silence between segments (ms)", "区間の間の無音（ミリ秒）"), 0, 2000, 50),
+    "use_random": OptionSpec("bool", False, _desc("情感向量模式下随机挑选情感参考", "Random emotion reference in vector mode", "ベクトルモードで感情参照をランダムに選ぶ")),
 }
 _V25_OPTIONS = {
     **_COMMON_OPTIONS,
-    "duration_factor": "时长系数，>1 变慢，<1 变快，默认 1.0（仅 2.5）",
-    "text_normalization": "是否做文本规范化（数字、符号转读法），默认 true（仅 2.5）",
+    "duration_factor": OptionSpec(
+        "float", 1.0, _desc("时长系数，大于 1 变慢", "Duration factor; above 1 is slower", "長さの係数（1 より大きいと遅くなる）"), 0.5, 2.0, 0.05),
+    "text_normalization": OptionSpec(
+        "bool", True, _desc("文本规范化（数字、符号转读法）", "Text normalization (numbers, symbols)", "テキスト正規化（数字・記号の読み）")),
 }
 _GENERATION_KWARGS = {"temperature", "top_p", "top_k", "repetition_penalty"}
 
@@ -215,11 +224,9 @@ class IndexTTSEngine(TTSEngine):
             kwargs["lang"] = self._lang(request)
         kwargs.update(self._emotion_kwargs(request))
 
-        generation = {k: v for k, v in request.options.items() if k in _GENERATION_KWARGS}
-        if generation:
-            generation.setdefault("do_sample", True)
-        kwargs.update(generation)
-        kwargs.update({k: v for k, v in request.options.items() if k not in _GENERATION_KWARGS})
+        kwargs.update(request.options)
+        if _GENERATION_KWARGS & request.options.keys():
+            kwargs.setdefault("do_sample", True)  # 采样参数只在开启采样时生效
         return kwargs
 
     def _lang(self, request: SynthesisRequest) -> str:

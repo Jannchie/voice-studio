@@ -37,7 +37,6 @@ export default {
   "toast.close": "通知を閉じる",
 
   "dropzone.title": "録音をここにドロップ",
-  "dropzone.sub": "またはクリックしてファイルを選択",
 
   "player.audio": "音声",
   "player.result": "生成結果",
@@ -139,7 +138,6 @@ export default {
   "synth.opts.reset": "すべて既定値に戻す",
   "synth.opts.changed": "{n} 件変更",
   "synth.opts.default": "すべて既定値",
-  "synth.opts.placeholder": "既定値",
   "synth.sum.langAuto": "言語は自動",
   "synth.sum.seedFixed": "シード固定",
   "synth.sum.seedRandom": "ランダムシード",

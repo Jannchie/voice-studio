@@ -27,8 +27,8 @@ class Settings:
     engines: list[EngineSpec]
     default_engine: str | None
     voices_dir: Path
-    host: str = "127.0.0.1"
-    port: int = 8000
+    host: str
+    port: int
 
 
 def _resolve(value: Any, base: Path) -> Any:

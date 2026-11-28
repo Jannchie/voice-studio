@@ -44,6 +44,9 @@ def test_engines_expose_capabilities(client):
     caps = data["engines"][0]["capabilities"]
     assert caps["streaming"] is True
     assert "happy" in caps["emotions"]
+    pitch = caps["options"]["pitch"]
+    assert pitch["type"] == "float" and pitch["default"] == 220.0 and pitch["min"] == 50.0
+    assert set(pitch["description"]) == {"zh-CN", "en", "ja"}
 
 
 def test_voice_is_mono_24k_and_normalized(client, voice):
@@ -92,6 +95,8 @@ def test_unknown_things_are_rejected(client, voice):
         ({"text": "测试", "voice": "me", "engine": "nope"}, 404),
         ({"text": "测试", "voice": "me", "emotion": {"type": "vector", "weights": {"bored": 0.5}}}, 422),
         ({"text": "测试", "voice": "me", "options": {"no_such_option": 1}}, 422),
+        ({"text": "测试", "voice": "me", "options": {"pitch": "high"}}, 400),
+        ({"text": "测试", "voice": "me", "options": {"pitch": 5000}}, 400),
         ({"text": "   ", "voice": "me"}, 400),
     ]
     for body, status in cases:

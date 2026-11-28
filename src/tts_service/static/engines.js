@@ -52,9 +52,9 @@ export function initEngines(root, { goto }) {
       const extras = tag("engine.cap.streaming", !caps.streaming) + tag("engine.cap.seed", !caps.seed);
       const subText = [e.info?.model, e.info?.device].filter(Boolean).join(" · ");
       const sub = subText ? `<p>${esc(subText)}</p>` : e.adapter === "fake" ? `<p ${tx("engine.fakeDesc")}></p>` : `<p>${esc(e.adapter)}</p>`;
-      // 参数名和说明、运行信息都来自服务端，原样显示
-      const optionRows = Object.entries(caps.options || {}).map(([k, d]) =>
-        `<div class="kv"><dt><code class="mono">${esc(k)}</code></dt><dd>${esc(d)}</dd></div>`).join("");
+      // 参数名、运行信息来自服务端，原样显示；参数说明是多语言的，按界面语言挑
+      const optionRows = Object.entries(caps.options || {}).map(([k, spec]) =>
+        `<div class="kv"><dt><code class="mono">${esc(k)}</code></dt><dd ${tx(["fmt.raw", { v: { $l: spec.description } }])}></dd></div>`).join("");
       const infoRows = Object.entries(e.info || {}).filter(([, v]) => v != null && v !== "").map(([k, v]) =>
         `<div class="kv"><dt><code class="mono">${esc(k)}</code></dt><dd class="mono break">${esc(v)}</dd></div>`).join("");
 

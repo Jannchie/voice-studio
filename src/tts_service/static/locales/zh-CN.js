@@ -37,7 +37,6 @@ export default {
   "toast.close": "关闭提示",
 
   "dropzone.title": "把录音拖到这里",
-  "dropzone.sub": "或点击选择文件",
 
   "player.audio": "音频",
   "player.result": "生成结果",
@@ -139,7 +138,6 @@ export default {
   "synth.opts.reset": "全部恢复默认",
   "synth.opts.changed": "已改 {n} 项",
   "synth.opts.default": "都是默认值",
-  "synth.opts.placeholder": "默认",
   "synth.sum.langAuto": "语言自动",
   "synth.sum.seedFixed": "固定种子",
   "synth.sum.seedRandom": "随机种子",

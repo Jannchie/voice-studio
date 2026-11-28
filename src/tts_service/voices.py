@@ -14,8 +14,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-import soundfile as sf
-
+from .audio import encode
 from .domain import Audio, InvalidRequestError, NotFoundError
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -43,17 +42,19 @@ class VoiceStore:
             raise InvalidRequestError("音色 id 只能包含小写字母、数字、- 和 _，且以字母或数字开头")
         return self.root / voice_id
 
+    @staticmethod
+    def _read_meta(path: Path) -> Voice:
+        return Voice(**json.loads(path.read_text("utf-8")))
+
     def list(self) -> list[Voice]:
-        voices = []
-        for meta in sorted(self.root.glob("*/meta.json")):
-            voices.append(Voice(**json.loads(meta.read_text("utf-8"))))
+        voices = [self._read_meta(p) for p in self.root.glob("*/meta.json")]
         return sorted(voices, key=lambda v: v.created_at)
 
     def get(self, voice_id: str) -> Voice:
         meta = self._dir(voice_id) / "meta.json"
         if not meta.is_file():
             raise NotFoundError(f"没有 id 为 {voice_id!r} 的音色")
-        return Voice(**json.loads(meta.read_text("utf-8")))
+        return self._read_meta(meta)
 
     def audio_path(self, voice_id: str) -> Path:
         self.get(voice_id)
@@ -65,7 +66,7 @@ class VoiceStore:
         if d.exists() and not overwrite:
             raise InvalidRequestError(f"音色 {voice_id!r} 已存在")
         d.mkdir(parents=True, exist_ok=True)
-        sf.write(d / "reference.wav", audio.samples, audio.sample_rate, subtype="PCM_16")
+        (d / "reference.wav").write_bytes(encode(audio))
         voice = Voice(voice_id, name or voice_id, round(audio.duration, 3), time.time(), note)
         (d / "meta.json").write_text(json.dumps(voice.to_dict(), ensure_ascii=False, indent=2), "utf-8")
         return voice

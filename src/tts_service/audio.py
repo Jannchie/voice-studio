@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import io
 import struct
-from pathlib import Path
+from typing import BinaryIO
 
 import numpy as np
 import soundfile as sf
@@ -12,32 +12,36 @@ import soxr
 from .domain import Audio, InvalidRequestError
 
 REFERENCE_SAMPLE_RATE = 24000
+MIN_REFERENCE_SECONDS = 1.0
+MAX_REFERENCE_SECONDS = 30.0
 TARGET_RMS_DBFS = -20.0
 PEAK_LIMIT = 10 ** (-1.0 / 20)  # -1 dBFS
 
 
-def read_audio(data: bytes | Path) -> Audio:
+def load_reference(src: BinaryIO, start: float | None, end: float | None, normalize: bool) -> Audio:
+    """从上传的文件里只读出 [start, end) 这一段，转成单声道 24 kHz 并做响度归一
+    （RMS -20 dBFS，峰值不超过 -1 dBFS）。
+
+    长录音可能有几百 MB，所以先用文件头里的时长检查，再 seek 到起点只解码需要的窗口。"""
+    if start is not None and end is not None and end <= start:
+        raise InvalidRequestError("end 必须大于 start")
     try:
-        samples, sr = sf.read(io.BytesIO(data) if isinstance(data, bytes) else data,
-                              dtype="float32", always_2d=True)
+        with sf.SoundFile(src) as f:
+            sr = f.samplerate
+            s = int((start or 0) * sr)
+            e = min(int(end * sr), f.frames) if end is not None else f.frames
+            seconds = (e - s) / sr
+            if seconds > MAX_REFERENCE_SECONDS:
+                raise InvalidRequestError(
+                    f"参考音频 {seconds:.1f} 秒太长，请用 start / end 截取 5～15 秒")
+            if seconds < MIN_REFERENCE_SECONDS:
+                raise InvalidRequestError("参考音频太短（至少 1 秒，建议 5～15 秒）")
+            f.seek(s)
+            samples = f.read(e - s, dtype="float32", always_2d=True).mean(axis=1)
     except sf.LibsndfileError as exc:
         raise InvalidRequestError(f"无法解析音频文件：{exc}") from exc
-    return Audio(samples.mean(axis=1), sr)
 
-
-def prepare_reference(audio: Audio, start: float | None = None, end: float | None = None,
-                      normalize: bool = True) -> Audio:
-    """裁剪、转单声道 24kHz、响度归一（RMS -20 dBFS，峰值不超过 -1 dBFS）。"""
-    samples = audio.samples
-    s = int((start or 0) * audio.sample_rate)
-    e = int(end * audio.sample_rate) if end is not None else len(samples)
-    samples = samples[s:e]
-    if len(samples) < audio.sample_rate * 1:
-        raise InvalidRequestError("参考音频太短（至少 1 秒，建议 5～15 秒）")
-
-    if audio.sample_rate != REFERENCE_SAMPLE_RATE:
-        samples = soxr.resample(samples, audio.sample_rate, REFERENCE_SAMPLE_RATE)
-
+    samples = resample(samples, sr, REFERENCE_SAMPLE_RATE)
     if normalize:
         rms = float(np.sqrt(np.mean(samples**2)))
         if rms > 1e-6:
@@ -45,8 +49,11 @@ def prepare_reference(audio: Audio, start: float | None = None, end: float | Non
         peak = float(np.max(np.abs(samples)))
         if peak > PEAK_LIMIT:
             samples = samples * (PEAK_LIMIT / peak)
-
     return Audio(samples.astype(np.float32), REFERENCE_SAMPLE_RATE)
+
+
+def resample(samples: np.ndarray, from_rate: int, to_rate: int) -> np.ndarray:
+    return samples if from_rate == to_rate else soxr.resample(samples, from_rate, to_rate)
 
 
 def to_pcm16(samples: np.ndarray) -> bytes:
@@ -55,17 +62,14 @@ def to_pcm16(samples: np.ndarray) -> bytes:
 
 def encode(audio: Audio, fmt: str = "wav") -> bytes:
     buf = io.BytesIO()
-    subtype = "PCM_16"
-    sf.write(buf, audio.samples, audio.sample_rate, format=fmt.upper(), subtype=subtype)
+    sf.write(buf, audio.samples, audio.sample_rate, format=fmt.upper(), subtype="PCM_16")
     return buf.getvalue()
 
 
-def streaming_wav_header(sample_rate: int, channels: int = 1, bits: int = 16) -> bytes:
-    """长度未知的 WAV 头（大小字段填 0xFFFFFFFF），浏览器和大多数播放器都能边下边播。"""
-    byte_rate = sample_rate * channels * bits // 8
-    block_align = channels * bits // 8
+def streaming_wav_header(sample_rate: int) -> bytes:
+    """长度未知的 16 位单声道 WAV 头（大小字段填 0xFFFFFFFF），浏览器和大多数播放器都能边下边播。"""
     return (
         b"RIFF" + struct.pack("<I", 0xFFFFFFFF) + b"WAVE"
-        + b"fmt " + struct.pack("<IHHIIHH", 16, 1, channels, sample_rate, byte_rate, block_align, bits)
+        + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, sample_rate, sample_rate * 2, 2, 16)
         + b"data" + struct.pack("<I", 0xFFFFFFFF)
     )

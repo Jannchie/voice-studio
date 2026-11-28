@@ -165,7 +165,7 @@ export function saveLocal(key, value) {
 
 const DB_NAME = "tts-service";
 const STORE = "history";
-export const HISTORY_LIMIT = 60;
+const HISTORY_LIMIT = 60;
 let dbPromise = null;
 
 function db() {
