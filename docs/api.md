@@ -65,4 +65,4 @@
 
 `options` 中的键与取值范围由引擎在 `GET /v1/engines` 的 `capabilities.options` 中声明，每项包含 `type`（`bool` / `int` / `float`）、`default`、`min`、`max`、`step` 与多语言说明。未声明的键返回 422，类型或范围不符返回 400。
 
-IndexTTS 引擎的参数包括 `temperature`、`top_p`、`top_k`、`repetition_penalty`、`max_text_tokens_per_segment`、`interval_silence`；2.5 版另有 `duration_factor` 与 `text_normalization`。
+IndexTTS 引擎的参数包括 `temperature`、`top_p`、`top_k`、`repetition_penalty`、`max_text_tokens_per_segment`、`interval_silence`、`diffusion_steps`（声学扩散步数，默认 25）；2.5 版另有 `duration_factor` 与 `text_normalization`。

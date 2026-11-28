@@ -52,6 +52,10 @@ _COMMON_OPTIONS = {
     "interval_silence": OptionSpec(
         "int", 200, _desc("段间静音（毫秒）", "Silence between segments (ms)", "区間の間の無音（ミリ秒）"), 0, 2000, 50),
     "use_random": OptionSpec("bool", False, _desc("情感向量模式下随机挑选情感参考", "Random emotion reference in vector mode", "ベクトルモードで感情参照をランダムに選ぶ")),
+    # IndexTTS 把它写死在 infer() 里，不是 infer() 的参数；由 _patch_diffusion_steps 接管
+    "diffusion_steps": OptionSpec(
+        "int", 25, _desc("声学扩散（CFM）步数，越多越细但越慢", "Acoustic diffusion (CFM) steps; more is finer but slower",
+                         "音響拡散（CFM）のステップ数（多いほど精細だが遅い）"), 4, 100, 1),
 }
 _V25_OPTIONS = {
     **_COMMON_OPTIONS,
@@ -101,6 +105,7 @@ class IndexTTSEngine(TTSEngine):
         self.normalize_emotion = normalize_emotion
         self.warmup = warmup
         self._tts: Any = None
+        self._diffusion_steps: int | None = None  # 当前请求的扩散步数；None 表示用 IndexTTS 自己的 25
 
         modes: set[EmotionMode] = {"vector", "reference"}
         if use_qwen_emo:
@@ -144,9 +149,22 @@ class IndexTTSEngine(TTSEngine):
             from indextts.infer_v2 import IndexTTS2
 
             self._tts = IndexTTS2(use_fp16=self.half, **common)
+        self._patch_diffusion_steps()
 
         if self.warmup:
             self._warmup()
+
+    def _patch_diffusion_steps(self) -> None:
+        """IndexTTS 在 infer() 内部把扩散步数写死为 25 再传给 CFM；包一层 CFM.inference，
+        在设置了 self._diffusion_steps 时替换掉这个实参。引擎线程串行执行，同一时间只有一个请求在用它。"""
+        cfm = self._tts.s2mel.models["cfm"]
+        original = cfm.inference
+
+        def inference(mu, x_lens, prompt, style, f0, n_timesteps, *args, **kwargs):
+            steps = self._diffusion_steps or n_timesteps
+            return original(mu, x_lens, prompt, style, f0, steps, *args, **kwargs)
+
+        cfm.inference = inference
 
     def _warmup(self) -> None:
         """加载后先跑一句：use_accel 的 CUDA Graph 捕获、cuDNN 选算法等一次性开销
@@ -224,7 +242,9 @@ class IndexTTSEngine(TTSEngine):
             kwargs["lang"] = self._lang(request)
         kwargs.update(self._emotion_kwargs(request))
 
-        kwargs.update(request.options)
+        options = dict(request.options)
+        self._diffusion_steps = options.pop("diffusion_steps", None)
+        kwargs.update(options)
         if _GENERATION_KWARGS & request.options.keys():
             kwargs.setdefault("do_sample", True)  # 采样参数只在开启采样时生效
         return kwargs
