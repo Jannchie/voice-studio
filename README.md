@@ -68,9 +68,11 @@ curl.exe -X POST http://127.0.0.1:8000/v1/tts -H "Content-Type: application/json
 
 - [HTTP API](docs/api.md)：接口列表、请求格式、情感词表、引擎参数
 - [接入新模型](docs/adapters.md)：适配器接口与配置方式
-- [前端开发](docs/frontend.md)：文件结构、界面语言、图标
+- [前端开发](docs/frontend.md)：Vue 3 + Vite 源码在 `web/`，开发（`pnpm dev`）与构建（`pnpm build`）、界面语言、图标
 
 完整接口定义见运行中服务的 <http://127.0.0.1:8000/docs>。测试使用 `fake` 引擎，不需要 GPU：`uv run pytest`。
+
+网页前端的构建产物已提交在 `src/tts_service/static/`，运行服务不需要 Node。修改界面时需要 Node 与 pnpm：在 `web/` 下运行 `pnpm install` 和 `pnpm dev`（开发服务器把 `/v1` 代理到本机 8000 端口），改完用 `pnpm build` 重新生成产物。
 
 ## License
 

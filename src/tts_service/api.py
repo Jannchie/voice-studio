@@ -197,7 +197,7 @@ def create_app(manager: EngineManager, voices: VoiceStore) -> FastAPI:
 
 
 class NoCacheStaticFiles(StaticFiles):
-    """前端没有构建步骤、文件名不带哈希，让浏览器每次都向服务器确认（命中时仍是 304）。"""
+    """让浏览器每次都向服务器确认（命中时仍是 304），重新构建前端后 index.html 能立即换到新的产物。"""
 
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)

@@ -1,1 +1,5 @@
 * text=auto eol=lf
+# 前端构建产物（web/ 用 pnpm build 生成）和从 OpenAPI 生成的类型
+src/tts_service/static/** linguist-generated=true
+web/src/api/schema.d.ts linguist-generated=true
+web/pnpm-lock.yaml linguist-generated=true
