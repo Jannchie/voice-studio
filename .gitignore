@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 本地数据：音色库里是真人录音，模型权重体积很大，都不进仓库
+data/
+models/
+# IndexTTS 运行时可能在工作目录下生成的缓存
+checkpoints/

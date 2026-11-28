@@ -1,0 +1,33 @@
+<!-- 由 scripts/build_icons.py 生成，不要手改。图标来自 Jannchie Icons（@jannchie/icons-svg@0.21.1，MIT），清单见 icons.json。 -->
+<svg xmlns="http://www.w3.org/2000/svg">
+<symbol id="alert-triangle" viewBox="0 0 24 24"><path d="M13 4.73l7.5 13.04a1.16 1.16 0 01-1 1.73H4.5a1.16 1.16 0 01-1-1.73L11 4.73a1.15 1.15 0 012 0zM12 9v4.5"/><path d="M12 16.5h0" stroke-width="2"/></symbol>
+<symbol id="arrow-right" viewBox="0 0 24 24"><path d="M4.3 12H18.64M13.1 5.4l6.25 6.25a.5.5 0 010 .7L13.1 18.6"/></symbol>
+<symbol id="audio-lines" viewBox="0 0 24 24"><path d="M4.5 10v4m3-7V17m3-13V20m3-11.5v7m3-10v13m3-8.5v4"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M4.8 12l4.8 4.8 9.6-9.6"/></symbol>
+<symbol id="chevron-down" viewBox="0 0 24 24"><path d="M5.4 8.7l6.25 6.25a.5.5 0 00.7 0L18.6 8.7"/></symbol>
+<symbol id="contrast" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1017 0 8.5 8.5 0 10-17 0"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></symbol>
+<symbol id="cpu" viewBox="0 0 24 24"><path d="M7 5.5H17A1.5 1.5 0 0118.5 7V17A1.5 1.5 0 0117 18.5H7A1.5 1.5 0 015.5 17V7A1.5 1.5 0 017 5.5zm2.25 3h5.5a.75.75 0 01.75.75v5.5a.75.75 0 01-.75.75H9.25a.75.75 0 01-.75-.75V9.25a.75.75 0 01.75-.75zM7.5 2.5v3m0 13v3m-5-14h3m13 0h3m-11-5v3m0 13v3m-8-11h3m13 0h3m-8-8v3m0 13v3m-11-8h3m13 0h3m-5-11v3m0 13v3m-14-5h3m13 0h3"/></symbol>
+<symbol id="dices" viewBox="0 0 24 24"><path d="M11.5 9.5h7a2 2 0 012 2v7a2 2 0 01-2 2h-7a2 2 0 01-2-2v-7a2 2 0 012-2zm3-3V5A1.5 1.5 0 0013 3.5H5.5a2 2 0 00-2 2V13A1.5 1.5 0 005 14.5H6.5"/><path d="M12.25 12.25h0M15 15h0m2.75 2.75h0M6.5 6.5h0m5 0h0m-5 5h0" stroke-width="2.5"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M4 15v3.5a2 2 0 002 2H18a2 2 0 002-2V15M12 3.5V13.94M7.5 10.5l4.15 4.15a.5.5 0 00.7 0L16.5 10.5"/></symbol>
+<symbol id="history" viewBox="0 0 24 24"><path d="M5.41 8.29a8 8 0 11-.43 6.45m-1.64-9L4.77 8.81a.5.5 0 00.67.24L8.51 7.62M12.5 7.5V12l3 2"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1018 0A9 9 0 103 12m9-1v5.5"/><path d="M12 8h0" stroke-width="2"/></symbol>
+<symbol id="languages" viewBox="0 0 24 24"><path d="M7.5 3V4.5M3 6.5h9m-7.5 0c1 2.75 3.5 5.5 7 6.5m-1-6.5C9.5 9.25 7 12 3.5 13m9 8l4.25-10.5L21 21m-7.08-3.5h5.66"/></symbol>
+<symbol id="lock" viewBox="0 0 24 24"><path d="M8 11h8a2 2 0 012 2v4a2 2 0 01-2 2H8A2 2 0 016 17V13a2 2 0 012-2zm0 0V8.5a4 4 0 018 0V11m-4 3v2"/></symbol>
+<symbol id="mic" viewBox="0 0 24 24"><path d="M12 3h0a3 3 0 013 3v5a3 3 0 01-3 3A3 3 0 019 11V6a3 3 0 013-3zM6 11a6 6 0 0012 0m-6 6v3.5m-3.5 0h7"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M4.5 12h15"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.21 14.72A8.5 8.5 0 119.78 4.29q1.58-.27.76 1.11a6.5 6.5 0 008.56 8.56q1.38-.82 1.11.76z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8.5 5h0a2 2 0 012 2V17a2 2 0 01-2 2 2 2 0 01-2-2V7a2 2 0 012-2zm7 0h0a2 2 0 012 2V17a2 2 0 01-2 2 2 2 0 01-2-2V7a2 2 0 012-2z"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M14.36 4.41l.87.5a2 2 30 01.73 2.74L10.21 17.6l-3 1.98a1 1 30 01-1.55-.89l.22-3.59 5.75-9.95a2 2 30 012.73-.74zM5.88 15.1l4.33 2.5m-.08-9.86l4.33 2.5m1.76-3.47l1.97 1.01-3.25 5.63"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M10.23 6l8.66 5a1.16 1.16 0 010 2l-8.66 5A1.16 1.16 0 018.5 17V7a1.16 1.16 0 011.73-1z"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 4.5v15M4.5 12h15"/></symbol>
+<symbol id="power" viewBox="0 0 24 24"><path d="M16.3 6.86a7.5 7.5 0 11-8.6 0M12 3.5v9"/></symbol>
+<symbol id="refresh" viewBox="0 0 24 24"><path d="M19.78 12A7.78 7.78 0 1117.5 6.5l1.25 1.25M19.5 4V8a.5.5 0 01-.5.5H15"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h7.5m9 0H21M3 12h.5m9 0H21M3 18H8.5m9 0H21M13 6a2 2 0 104 0A2 2 0 1013 6M6 12a2 2 0 104 0A2 2 0 106 12m5 6a2 2 0 104 0 2 2 0 10-4 0"/></symbol>
+<symbol id="sparkle" viewBox="0 0 24 24"><path d="M9.4 2.9q1.04 5.46 6.5 6.5-5.46 1.04-6.5 6.5Q8.36 10.44 2.9 9.4 8.36 8.36 9.4 2.9z"/><path d="M18.11 15.12q.9 2.09 2.99 2.99-2.09.9-2.99 2.99-.9-2.09-2.99-2.99 2.09-.9 2.99-2.99z" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path d="M8.5 6.5h7a2 2 0 012 2v7a2 2 0 01-2 2h-7a2 2 0 01-2-2v-7a2 2 0 012-2z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><path d="M8 12a4 4 0 108 0A4 4 0 108 12m10.5 0H21m-4.4 4.6l1.76 1.76M12 18.5V21M7.4 16.6L5.64 18.36M5.5 12H3M7.4 7.4L5.64 5.64M12 5.5V3m4.6 4.4l1.76-1.76"/></symbol>
+<symbol id="trash" viewBox="0 0 24 24"><path d="M3.75 6h16.5M9.5 6V3.75a1 1 0 011-1h3a1 1 0 011 1V6M5.75 6V19.25a2 2 0 002 2h8.5a2 2 0 002-2V6M10 10.5v7m4-7v7"/></symbol>
+<symbol id="upload" viewBox="0 0 24 24"><path d="M4 15v3.5a2 2 0 002 2H18a2 2 0 002-2V15m-8 0V4.56M7.5 8l4.15-4.15a.5.5 0 01.7 0L16.5 8"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="M6 6L18 18M18 6L6 18"/></symbol>
+<symbol id="zap" viewBox="0 0 24 24"><path d="M12.89 3.29L5.61 12.71A.49.49 0 006 13.5h4.5a.88.88 0 01.88.99l-.76 6.02a.27.27 0 00.49.2l7.28-9.42A.49.49 0 0018 10.5H13.5a.88.88 0 01-.88-.99l.76-6.02a.27.27 0 00-.49-.2z"/></symbol>
+</svg>

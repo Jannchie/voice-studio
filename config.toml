@@ -1,0 +1,28 @@
+[server]
+host = "127.0.0.1"
+port = 8000
+voices_dir = "data/voices"
+default_engine = "indextts-2.5"
+
+# 每个 [engines.<名字>] 是一个可选的后端；adapter 是内置简称或 "包.模块:类名"。
+# options 原样传给适配器构造函数，./ 或 ../ 开头的路径相对本文件。
+# 没有 GPU 或还没下载权重时，把 default_engine 改成 "fake"，并给 IndexTTS 引擎加上 enabled = false。
+
+[engines."indextts-2.5"]
+adapter = "indextts"
+preload = true
+[engines."indextts-2.5".options]
+version = "2.5"
+model_dir = "./models/indextts-2.5"
+use_accel = true      # 需要 flash-attn；装不上时改成 false
+
+[engines."indextts-2"]
+adapter = "indextts"
+preload = false       # 首次请求时才加载；和 2.5 同时常驻时注意显存
+[engines."indextts-2".options]
+version = "2"
+model_dir = "./models/indextts-2"
+use_accel = true
+
+[engines.fake]
+adapter = "fake"      # 不需要 GPU 的假引擎，调前端或排查问题用
