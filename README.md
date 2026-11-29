@@ -14,15 +14,33 @@ Voice Studio 是在本机运行的零样本声音克隆 Web 服务：提供一�
 
 ## 安装
 
-环境要求：NVIDIA 显卡、Python 3.11、[uv](https://docs.astral.sh/uv/)。已在 Windows 11 + RTX 3090（24 GB）上测试。
+环境要求：NVIDIA 显卡。已在 Windows 11 + RTX 3090（24 GB）上测试。
 
 ```powershell
 git clone https://github.com/Jannchie/voice-studio
 cd voice-studio
-uv sync --extra indextts
+.\start.bat
 ```
 
-下载模型权重到 `models/`。两个模型合计约 21 GB，可只下载其中一个：
+Windows 上也可以直接双击 `start.bat`；Linux 使用 `./start.sh`。脚本依次完成以下步骤，每次运行都会重复检查，已完成的步骤直接跳过：
+
+1. 未安装 [uv](https://docs.astral.sh/uv/) 时询问并安装
+2. 同步主环境与音色设计环境（首次需下载 PyTorch 等依赖，约数 GB）
+3. 缺少 IndexTTS-2.5 权重时询问并下载到 `models/indextts-2.5`（约 11 GB）
+4. 启动服务，就绪后打开浏览器
+
+附加参数原样传给服务，例如 `.\start.bat --port 9000`。
+
+### 手动安装
+
+需要 Python 3.11 与 uv：
+
+```powershell
+uv sync --extra indextts
+uv sync --project workers/qwen3-tts
+```
+
+下载模型权重到 `models/`。两个模型合计约 21 GB，可只下载其中一个（一键脚本只下载 2.5）：
 
 ```powershell
 uvx --from huggingface_hub hf download IndexTeam/IndexTTS-2.5 --local-dir models/indextts-2.5
@@ -34,10 +52,10 @@ uvx --from huggingface_hub hf download IndexTeam/IndexTTS-2 --local-dir models/i
 ## 快速上手
 
 ```powershell
-uv run voice-studio
+.\start.bat
 ```
 
-启动时加载并预热默认模型，约需 30 秒。之后打开 <http://127.0.0.1:8000>：
+已手动安装时也可以直接运行 `uv run voice-studio`。启动时加载并预热默认模型，约需 30 秒。之后打开 <http://127.0.0.1:8000>：
 
 1. 在「音色库」页拖入一段录音，选取 5～15 秒语音清晰的片段并保存
 2. 在「合成」页输入文本、选择该音色，点击生成
@@ -63,13 +81,7 @@ curl.exe -X POST http://127.0.0.1:8000/v1/tts -H "Content-Type: application/json
 
 在没有显卡或尚未下载权重的环境中调试界面与接口：将 `config.toml` 中的 `default_engine` 改为 `"fake"`，并为 IndexTTS 引擎加上 `enabled = false`。`fake` 引擎输出正弦波，不加载任何模型。
 
-用文字描述生成音色需要另装一个独立环境（Qwen3-TTS 依赖的 transformers 版本与 IndexTTS 冲突，因此在子进程中运行）。首次生成时自动下载约 4.3 GB 的模型权重：
-
-```powershell
-uv sync --project workers/qwen3-tts
-```
-
-之后在侧栏的「音色设计」页输入描述并生成，把满意的一段保存为音色。
+用文字描述生成音色使用一个独立环境（Qwen3-TTS 依赖的 transformers 版本与 IndexTTS 冲突，因此在子进程中运行），一键脚本会一并安装；手动安装时运行 `uv sync --project workers/qwen3-tts`。首次生成时自动下载约 4.3 GB 的模型权重。在侧栏的「音色设计」页输入描述并生成，把满意的一段保存为音色。
 
 关闭 flash-attn 加速：Windows 上 flash-attn 使用社区构建 [kingbri1/flash-attention](https://github.com/kingbri1/flash-attention) 的 wheel。如不使用，删除 `pyproject.toml` 中 flash-attn 相关的几行，并在 `config.toml` 中设置 `use_accel = false`，生成速度约降低一半。
 
