@@ -49,13 +49,6 @@ function onId() {
   </div>
   <label class="field">
     <span class="field-label"><span>{{ tk("voices.add.note") }}</span><small>{{ tk("common.optional") }}</small></span>
-    <input
-      v-model="form.note"
-      type="text"
-      class="input f-note"
-      maxlength="120"
-      autocomplete="off"
-      :placeholder="tk('voices.add.notePlaceholder')"
-    />
+    <input v-model="form.note" type="text" class="input f-note" maxlength="120" autocomplete="off" />
   </label>
 </template>

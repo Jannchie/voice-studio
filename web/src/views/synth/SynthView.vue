@@ -379,7 +379,6 @@ defineExpose({ submit });
               spellcheck="false"
               :lang="lang ?? undefined"
               :aria-label="tk('synth.text.aria')"
-              :placeholder="tk('synth.text.placeholder')"
               :value="draft.text"
               @input="setText(($event.target as HTMLTextAreaElement).value)"
             ></textarea>

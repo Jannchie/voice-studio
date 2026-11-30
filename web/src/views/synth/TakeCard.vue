@@ -131,10 +131,10 @@ onMounted(() => {
       <span class="take-clock">{{ tk(["fmt.when", { at: item.createdAt }]) }}</span>
     </div>
     <div class="take-actions">
-      <button type="button" class="btn btn-sm" :data-tip="tk('history.reuseTip')" @click="emit('reuse')">
+      <button type="button" class="btn btn-sm" @click="emit('reuse')">
         <Icon name="sliders" /><span>{{ tk("history.reuse") }}</span>
       </button>
-      <button type="button" class="btn btn-sm" :data-tip="tk('history.rerunTip')" @click="emit('rerun')">
+      <button type="button" class="btn btn-sm" @click="emit('rerun')">
         <Icon name="refresh" /><span>{{ tk("history.rerun") }}</span>
       </button>
       <span class="spacer"></span>
