@@ -25,6 +25,7 @@ M = TypeVar("M", TTSEngine, VoiceDesigner)
 # 内置适配器的简称；配置里也可以直接写 "包.模块:类名" 接入外部适配器。
 BUILTIN_ADAPTERS: dict[str, str] = {
     "indextts": "tts_service.adapters.indextts:IndexTTSEngine",
+    "voxcpm": "tts_service.adapters.voxcpm:VoxCPMEngine",
     "fake": "tts_service.adapters.fake:FakeEngine",
 }
 BUILTIN_DESIGNERS: dict[str, str] = {

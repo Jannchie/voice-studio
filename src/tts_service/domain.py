@@ -82,6 +82,11 @@ class Audio:
         return len(self.samples) / self.sample_rate
 
 
+def localized(zh: str, en: str, ja: str) -> dict[str, str]:
+    """界面语言代码 -> 文字，用于 OptionSpec.description 等多语言说明。"""
+    return {"zh-CN": zh, "en": en, "ja": ja}
+
+
 @dataclass(frozen=True)
 class OptionSpec:
     """一个引擎专有参数的结构化描述：前端据此渲染控件，validate_request 据此校验。"""

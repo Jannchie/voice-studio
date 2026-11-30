@@ -53,18 +53,20 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 # ---- Python 环境。依赖没有变化时只需几秒
 Write-Step "同步主环境（首次运行需要下载 PyTorch 等依赖，约数 GB）"
 Invoke-Checked "安装依赖" { uv sync --extra indextts }
+Write-Step "同步 VoxCPM2 环境"
+Invoke-Checked "安装 VoxCPM2 环境" { uv sync --project workers/voxcpm }
 Write-Step "同步音色设计环境"
 Invoke-Checked "安装音色设计环境" { uv sync --project workers/qwen3-tts }
 
-# ---- 模型权重。默认引擎是 IndexTTS-2.5；IndexTTS-2 只在已下载时可用
-$model = "models/indextts-2.5"
-if (-not (Test-Path -LiteralPath "$model/gpt.pth")) {
-  Write-Host "缺少 IndexTTS-2.5 模型权重（约 11 GB），没有它无法启动默认引擎。" -ForegroundColor Yellow
+# ---- 模型权重。默认引擎是 VoxCPM2；IndexTTS 只在已下载时可用
+$model = "models/voxcpm2"; $repo = "openbmb/VoxCPM2"
+if (-not (Test-Path -LiteralPath "$model/model.safetensors")) {
+  Write-Host "缺少 VoxCPM2 模型权重（约 5 GB），没有它无法启动默认引擎。" -ForegroundColor Yellow
   if (-not (Confirm-Yes "现在下载到 $model？")) {
-    Write-Host "已跳过。手动下载：uvx --from huggingface_hub hf download IndexTeam/IndexTTS-2.5 --local-dir $model"
+    Write-Host "已跳过。手动下载：uvx --from huggingface_hub hf download $repo --local-dir $model"
     exit 1
   }
-  Invoke-Checked "下载模型" { uvx --from huggingface_hub hf download IndexTeam/IndexTTS-2.5 --local-dir $model }
+  Invoke-Checked "下载模型" { uvx --from huggingface_hub hf download $repo --local-dir $model }
 }
 
 # ---- 启动。服务就绪后在后台打开浏览器；关闭窗口或按 Ctrl+C 停止服务

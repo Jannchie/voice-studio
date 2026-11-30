@@ -13,7 +13,7 @@ import numpy as np
 import soundfile as sf
 
 from ..design import DesignCapabilities, DesignRequest, VoiceDesigner
-from ..domain import EMOTIONS, Audio, Capabilities, OptionSpec, SynthesisRequest, VectorEmotion
+from ..domain import EMOTIONS, Audio, Capabilities, OptionSpec, SynthesisRequest, VectorEmotion, localized
 from ..engine import TTSEngine
 
 
@@ -30,7 +30,7 @@ class FakeEngine(TTSEngine):
             seed=True,
             options={
                 "pitch": OptionSpec(
-                    "float", 220.0, {"zh-CN": "基础音高（Hz）", "en": "Base pitch (Hz)", "ja": "基本ピッチ（Hz）"},
+                    "float", 220.0, localized("基础音高（Hz）", "Base pitch (Hz)", "基本ピッチ（Hz）"),
                     50.0, 1000.0, 10.0,
                 ),
             },

@@ -1,0 +1,30 @@
+# VoxCPM2 的独立运行环境。
+# voxcpm 依赖 gradio、funasr，并要求 datasets<4，和主环境的 IndexTTS 依赖放在一起容易冲突，
+# 所以不装进主环境，由主服务以子进程方式启动 src/tts_service/workers/voxcpm_tts.py。
+#   uv sync --project workers/voxcpm
+[project]
+name = "voice-studio-voxcpm"
+version = "0.1.0"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "voxcpm==2.0.3",
+  # torch 2.8 在 Windows 上需关闭 inductor 的 static CUDA launcher（见 voxcpm_tts.py），升级后复查能否去掉
+  "torch==2.8.*",
+  "torchaudio==2.8.*",
+  "soundfile>=0.12",
+  "numpy>=1.26",
+  # optimize=True 用 torch.compile 加速，需要 triton；Windows 用社区维护的 triton-windows
+  "triton-windows>=3.4,<3.5; sys_platform == 'win32'",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cuda", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchaudio = [{ index = "pytorch-cuda", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

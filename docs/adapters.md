@@ -22,7 +22,14 @@ model_dir = "./models/my-model"
 
 根据文字描述生成样本语音的模型继承 `tts_service.design.VoiceDesigner`，实现 `capabilities`（`DesignCapabilities`：语言、是否支持种子、参数）、`load`、`unload`、`loaded`、`design`，配置写在 `[designers.<名字>]` 下，字段与引擎相同。内置简称见 `runtime.BUILTIN_DESIGNERS`。
 
-内置的 `qwen3` 适配器（`tts_service/adapters/qwen3_design.py`）演示了依赖冲突时的接入方式：模型运行在 `workers/qwen3-tts` 的独立环境中，由适配器启动子进程（`tts_service/workers/qwen3_tts.py`），通过标准输入输出逐行交换 JSON；卸载即结束子进程。
+## 依赖冲突时的接入方式
+
+依赖与主环境冲突的模型运行在 `workers/<名字>` 的独立环境中：适配器用该环境的解释器启动 `tts_service/workers/` 下对应的脚本，通过标准输入输出逐行交换 JSON，卸载即结束子进程，显存随进程退出释放。启动、请求、停止和错误输出的收集由 `tts_service/adapters/_worker.py` 的 `WorkerProcess` 负责。
+
+内置的两个例子：
+
+- `qwen3`（音色设计，`adapters/qwen3_design.py` + `workers/qwen3_tts.py`，环境 `workers/qwen3-tts`）
+- `voxcpm`（合成引擎，`adapters/voxcpm.py` + `workers/voxcpm_tts.py`，环境 `workers/voxcpm`）
 
 ## 运行约束
 

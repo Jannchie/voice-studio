@@ -28,6 +28,7 @@ from ..domain import (
     SynthesisRequest,
     TextEmotion,
     VectorEmotion,
+    localized,
 )
 from ..engine import TTSEngine
 
@@ -37,32 +38,29 @@ log = logging.getLogger(__name__)
 _INDEX_ORDER = ("happy", "angry", "sad", "afraid", "disgusted", "melancholic", "surprised", "calm")
 assert set(_INDEX_ORDER) == set(EMOTIONS)
 
-def _desc(zh: str, en: str, ja: str) -> dict[str, str]:
-    return {"zh-CN": zh, "en": en, "ja": ja}
-
 
 # 推理参数白名单。默认值与 IndexTTS 自身的默认值一致；范围只是界面上的合理区间。
 _COMMON_OPTIONS = {
-    "temperature": OptionSpec("float", 0.8, _desc("采样温度", "Sampling temperature", "サンプリング温度"), 0.1, 2.0, 0.05),
-    "top_p": OptionSpec("float", 0.8, _desc("nucleus 采样阈值", "Nucleus sampling threshold", "nucleus サンプリングの閾値"), 0.0, 1.0, 0.05),
-    "top_k": OptionSpec("int", 30, _desc("top-k 采样", "Top-k sampling", "top-k サンプリング"), 1, 200, 1),
-    "repetition_penalty": OptionSpec("float", 10.0, _desc("重复惩罚", "Repetition penalty", "繰り返しペナルティ"), 1.0, 20.0, 0.5),
+    "temperature": OptionSpec("float", 0.8, localized("采样温度", "Sampling temperature", "サンプリング温度"), 0.1, 2.0, 0.05),
+    "top_p": OptionSpec("float", 0.8, localized("nucleus 采样阈值", "Nucleus sampling threshold", "nucleus サンプリングの閾値"), 0.0, 1.0, 0.05),
+    "top_k": OptionSpec("int", 30, localized("top-k 采样", "Top-k sampling", "top-k サンプリング"), 1, 200, 1),
+    "repetition_penalty": OptionSpec("float", 10.0, localized("重复惩罚", "Repetition penalty", "繰り返しペナルティ"), 1.0, 20.0, 0.5),
     "max_text_tokens_per_segment": OptionSpec(
-        "int", 120, _desc("长文本切段时每段的最大 token 数", "Max text tokens per segment", "長文分割時の 1 区間あたり最大トークン数"), 20, 300, 10),
+        "int", 120, localized("长文本切段时每段的最大 token 数", "Max text tokens per segment", "長文分割時の 1 区間あたり最大トークン数"), 20, 300, 10),
     "interval_silence": OptionSpec(
-        "int", 200, _desc("段间静音（毫秒）", "Silence between segments (ms)", "区間の間の無音（ミリ秒）"), 0, 2000, 50),
-    "use_random": OptionSpec("bool", False, _desc("情感向量模式下随机挑选情感参考", "Random emotion reference in vector mode", "ベクトルモードで感情参照をランダムに選ぶ")),
+        "int", 200, localized("段间静音（毫秒）", "Silence between segments (ms)", "区間の間の無音（ミリ秒）"), 0, 2000, 50),
+    "use_random": OptionSpec("bool", False, localized("情感向量模式下随机挑选情感参考", "Random emotion reference in vector mode", "ベクトルモードで感情参照をランダムに選ぶ")),
     # IndexTTS 把它写死在 infer() 里，不是 infer() 的参数；由 _patch_diffusion_steps 接管
     "diffusion_steps": OptionSpec(
-        "int", 25, _desc("声学扩散（CFM）步数，越多越细但越慢", "Acoustic diffusion (CFM) steps; more is finer but slower",
+        "int", 25, localized("声学扩散（CFM）步数，越多越细但越慢", "Acoustic diffusion (CFM) steps; more is finer but slower",
                          "音響拡散（CFM）のステップ数（多いほど精細だが遅い）"), 4, 100, 1),
 }
 _V25_OPTIONS = {
     **_COMMON_OPTIONS,
     "duration_factor": OptionSpec(
-        "float", 1.0, _desc("时长系数，大于 1 变慢", "Duration factor; above 1 is slower", "長さの係数（1 より大きいと遅くなる）"), 0.5, 2.0, 0.05),
+        "float", 1.0, localized("时长系数，大于 1 变慢", "Duration factor; above 1 is slower", "長さの係数（1 より大きいと遅くなる）"), 0.5, 2.0, 0.05),
     "text_normalization": OptionSpec(
-        "bool", True, _desc("文本规范化（数字、符号转读法）", "Text normalization (numbers, symbols)", "テキスト正規化（数字・記号の読み）")),
+        "bool", True, localized("文本规范化（数字、符号转读法）", "Text normalization (numbers, symbols)", "テキスト正規化（数字・記号の読み）")),
 }
 _GENERATION_KWARGS = {"temperature", "top_p", "top_k", "repetition_penalty"}
 

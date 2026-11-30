@@ -53,18 +53,21 @@ fi
 # ---- Python 环境。依赖没有变化时只需几秒
 step "同步主环境（首次运行需要下载 PyTorch 等依赖，约数 GB）"
 uv sync --extra indextts
+step "同步 VoxCPM2 环境"
+uv sync --project workers/voxcpm
 step "同步音色设计环境"
 uv sync --project workers/qwen3-tts
 
-# ---- 模型权重。默认引擎是 IndexTTS-2.5；IndexTTS-2 只在已下载时可用
-model=models/indextts-2.5
-if [[ ! -f "$model/gpt.pth" ]]; then
-  echo "缺少 IndexTTS-2.5 模型权重（约 11 GB），没有它无法启动默认引擎。"
+# ---- 模型权重。默认引擎是 VoxCPM2；IndexTTS 只在已下载时可用
+model=models/voxcpm2
+repo=openbmb/VoxCPM2
+if [[ ! -f "$model/model.safetensors" ]]; then
+  echo "缺少 VoxCPM2 模型权重（约 5 GB），没有它无法启动默认引擎。"
   if ! confirm "现在下载到 $model？"; then
-    echo "已跳过。手动下载：uvx --from huggingface_hub hf download IndexTeam/IndexTTS-2.5 --local-dir $model"
+    echo "已跳过。手动下载：uvx --from huggingface_hub hf download $repo --local-dir $model"
     exit 1
   fi
-  uvx --from huggingface_hub hf download IndexTeam/IndexTTS-2.5 --local-dir "$model"
+  uvx --from huggingface_hub hf download "$repo" --local-dir "$model"
 fi
 
 # ---- 启动。服务就绪后在后台打开浏览器；按 Ctrl+C 停止服务

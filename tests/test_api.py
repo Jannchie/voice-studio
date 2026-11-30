@@ -183,8 +183,18 @@ def test_design_without_designers(tmp_path):
 
 
 def test_qwen3_designer_reports_missing_environment(tmp_path):
-    designers = [EngineSpec("qwen3", "qwen3", {"venv": str(tmp_path / "missing")})]
+    designers = [EngineSpec("qwen3", "qwen3", {"venv": str(tmp_path / "qwen3-tts" / ".venv")})]
     app = create_app(EngineManager([EngineSpec("fake", "fake", {})], designers=designers), VoiceStore(tmp_path / "v"))
     with TestClient(app) as c:
         r = c.post("/v1/voices/design", json={"text": "你好", "instruct": "温柔的女声"})
-        assert r.status_code == 400 and "uv sync --project workers/qwen3-tts" in r.json()["detail"]
+        assert r.status_code == 400 and f"uv sync --project {tmp_path / 'qwen3-tts'}" in r.json()["detail"]
+
+
+def test_voxcpm_engine_reports_missing_environment(tmp_path):
+    engines = [EngineSpec("voxcpm2", "voxcpm", {"venv": str(tmp_path / "voxcpm" / ".venv")})]
+    app = create_app(EngineManager(engines), VoiceStore(tmp_path / "v"))
+    with TestClient(app) as c:
+        caps = c.get("/v1/engines").json()["engines"][0]["capabilities"]
+        assert caps["emotion_modes"] == ["text"] and caps["seed"] is True
+        r = c.post("/v1/engines/voxcpm2/load")
+        assert r.status_code == 400 and f"uv sync --project {tmp_path / 'voxcpm'}" in r.json()["detail"]
