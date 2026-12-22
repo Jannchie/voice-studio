@@ -1,5 +1,11 @@
 # Voice Studio
 
+<p>
+  <a href="https://harl.jannchie.com/u/jannchie?project=voice-studio"><img src="https://harl.jannchie.com/badge/jannchie/tokens.svg?project=voice-studio&amp;range=all&amp;lang=zh-CN" alt="Harness Tokens"></a>
+  <a href="https://harl.jannchie.com/u/jannchie?project=voice-studio"><img src="https://harl.jannchie.com/badge/jannchie/cost.svg?project=voice-studio&amp;range=all&amp;lang=zh-CN" alt="Harness 费用"></a>
+  <a href="https://harl.jannchie.com/u/jannchie?project=voice-studio"><img src="https://harl.jannchie.com/badge/jannchie/hours.svg?project=voice-studio&amp;range=all&amp;lang=zh-CN" alt="Harness 时长"></a>
+</p>
+
 Voice Studio 是在本机运行的零样本声音克隆 Web 服务：提供一段 5～15 秒的录音作为音色，即可用该声音朗读任意中文、英文或日文文本，并控制情感。
 
 与直接调用模型的推理脚本相比，Voice Studio 提供音色库、生成记录和 HTTP API。底层模型通过适配器接入，默认使用 [VoxCPM2](https://github.com/OpenBMB/VoxCPM)，另可选 [IndexTTS-2 / 2.5](https://github.com/index-tts/index-tts)；替换或并存多个模型只需修改 `config.toml`。
